@@ -107,8 +107,13 @@ export class AudioEngine {
   /** Straight (un-swung) beat position matching what is being heard right now. */
   currentBeat() {
     if (!this.playing) return null;
-    const raw = this.anchorBeat + (this.ctx.currentTime - this.anchorTime) * this.bpm / 60;
-    if (raw < 0) return raw;
+    return this.timeToBeat(this.ctx.currentTime);
+  }
+
+  /** Audio-clock time → straight beat position on the current timeline. */
+  timeToBeat(time) {
+    const raw = this.anchorBeat + (time - this.anchorTime) * this.bpm / 60;
+    if (raw < 0 || !this.lick) return raw;
     const k = Math.floor(raw / this.len);
     return k * this.len + unswingBeat(raw - k * this.len, this.lick.swing || 0);
   }
