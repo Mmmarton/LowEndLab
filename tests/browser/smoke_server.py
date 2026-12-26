@@ -15,6 +15,13 @@ class H(http.server.SimpleHTTPRequestHandler):
             time.sleep(int(self.path.split('/')[2]) / 1000)
             self.send_response(200); self.send_header('Content-Type', 'image/gif'); self.end_headers(); self.wfile.write(GIF); return
         super().do_GET()
+    def do_POST(self):
+        if self.path == '/__result':
+            body = self.rfile.read(int(self.headers.get('Content-Length', 0)))
+            os.makedirs('.shots', exist_ok=True)
+            open('.shots/smoke-result.txt', 'wb').write(body)
+            self.send_response(204); self.end_headers(); return
+        self.send_response(404); self.end_headers()
     def end_headers(self):
         self.send_header('Cache-Control', 'no-store'); super().end_headers()
 

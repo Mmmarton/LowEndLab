@@ -40,6 +40,7 @@ frame.addEventListener('load', async () => {
   ctx.check('no uncaught errors', errors.length === 0, errors.join(' | '));
   out(fail ? 'fail' : 'ok', `\n${pass} passed, ${fail} failed`);
   document.title = fail ? 'SMOKE FAIL' : 'SMOKE OK';
+  fetch('/__result', { method: 'POST', body: log.textContent });
 });
 frame.src = '/index.html' + (params.get('hash') || '#practice');
 </script>
