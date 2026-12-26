@@ -1,0 +1,11 @@
+{
+  "name": "low-end-lab",
+  "version": "1.0.0",
+  "description": "Offline bass guitar practice tool: generated licks, scrolling tabs, play-along checking and transcription.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "python3 serve.py",
+    "test": "node --test tests/*.test.js"
+  }
+}
