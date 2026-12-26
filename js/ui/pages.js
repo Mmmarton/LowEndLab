@@ -4,12 +4,13 @@ import { h } from './dom.js';
 import { initLibrary } from './library.js';
 import { initProgressions } from './progressions.js';
 import { initCheck } from './check.js';
+import { initTranscribe } from './transcribe.js';
 
 const soon = (name) => (root) => { root.append(h('div', { class: 'card' }, h('h2', {}, name), h('p', {}, 'Coming up…'))); return {}; };
 
 export const PAGES = {
   progressions: initProgressions,
   check: initCheck,
-  transcribe: soon('Transcribe'),
+  transcribe: initTranscribe,
   library: initLibrary,
 };

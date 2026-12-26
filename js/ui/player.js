@@ -31,7 +31,12 @@ export class Player {
     this._lastActive = -2;
     this.el = this._build();
     players.add(this);
-    this._ro = new ResizeObserver(() => this.redraw());
+    this._ro = new ResizeObserver(() => {
+      const w = this.tabWrap.clientWidth;
+      if (w === this._roWidth) return;
+      this._roWidth = w;
+      requestAnimationFrame(() => !this.isPlaying() && this.redraw());
+    });
     this._ro.observe(this.tabWrap);
     onSettings((s, patch) => {
       if ('view' in patch || 'zoom' in patch || 'labels' in patch || 'theme' in patch) this.redraw();
@@ -217,11 +222,11 @@ export class Player {
       const rh = lick ? rowHeight(lick) : 0;
       if (rowY < wrap.scrollTop || rowY + rh > wrap.scrollTop + wrap.clientHeight) wrap.scrollTo({ top: rowY - 8, behavior: 'smooth' });
     }
-    if (!lick && !this._emptyDrawn) {
+    if (!lick) {
       ctx.fillStyle = theme.label;
       ctx.font = '15px system-ui, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('Nothing loaded yet – generate something!', width / 2, height / 2);
+      ctx.fillText(this.opts.emptyText || 'Nothing loaded yet – generate something!', width / 2, height / 2);
     }
     const { active, next } = this._activeNotes(beat);
     if (active !== this._lastActive || beat == null || this._fbWidth !== width) {

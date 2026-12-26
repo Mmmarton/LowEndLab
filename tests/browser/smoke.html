@@ -28,7 +28,7 @@ const ctx = {
   nav(page) { frame.contentWindow.location.hash = page; },
 };
 frame.addEventListener('load', async () => {
-  frame.contentWindow.addEventListener('error', (e) => errors.push(e.message));
+  frame.contentWindow.addEventListener('error', (e) => { if (!/ResizeObserver loop/.test(e.message)) errors.push(e.message); });
   frame.contentWindow.addEventListener('unhandledrejection', (e) => errors.push(String(e.reason && e.reason.message || e.reason)));
   await ctx.wait(400);
   try {

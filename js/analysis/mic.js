@@ -51,6 +51,9 @@ export class Mic {
       recentRms: rms(recent), // short window for onset detection
       recentTime: ctx.currentTime - 512 / sr,
     };
+    // short-window level aligned with the frame centre (for onset / re-attack detection)
+    this.levels = (this.levels || []).concat([{ t: frame.recentTime, v: frame.recentRms }]).slice(-12);
+    frame.env = this.levels.reduce((best, l) => (Math.abs(l.t - frame.time) < Math.abs(best.t - frame.time) ? l : best)).v;
     this.lastFrame = frame;
     this.listeners.forEach((fn) => fn(frame));
   }

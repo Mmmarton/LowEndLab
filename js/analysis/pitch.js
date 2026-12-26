@@ -92,7 +92,9 @@ export function analyzeBuffer(samples, sampleRate, { win = 4096, hopSec = 0.02, 
   for (let start = 0; start + size <= samples.length; start += hop) {
     const buf = samples.subarray(start, start + size);
     const p = detectPitch(buf, sampleRate, opts);
-    frames.push({ time: (start + size / 2) / sampleRate, midi: p ? p.midi : null, clarity: p ? p.clarity : 0, rms: p ? p.rms : rms(buf) });
+    const mid = start + size / 2;
+    const env = rms(samples.subarray(Math.max(0, mid - 512), mid + 512)); // short-window level for onsets
+    frames.push({ time: mid / sampleRate, midi: p ? p.midi : null, clarity: p ? p.clarity : 0, rms: p ? p.rms : rms(buf), env });
   }
   return frames;
 }

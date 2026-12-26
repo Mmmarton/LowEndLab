@@ -29,7 +29,7 @@
   <div id="error-banner" hidden></div>
   <script>
     // Surface any error on screen (helps users report problems, and helps testing).
-    window.addEventListener('error', (e) => { const b = document.getElementById('error-banner'); b.hidden = false; b.textContent = '⚠ ' + (e.message || e) + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : ''); });
+    window.addEventListener('error', (e) => { if (/ResizeObserver loop/.test(e.message)) return; const b = document.getElementById('error-banner'); b.hidden = false; b.textContent = '⚠ ' + (e.message || e) + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : ''); });
     window.addEventListener('unhandledrejection', (e) => { const b = document.getElementById('error-banner'); b.hidden = false; b.textContent = '⚠ ' + (e.reason && e.reason.message || e.reason); });
   </script>
   <script type="module" src="js/main.js"></script>
