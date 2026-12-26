@@ -22,6 +22,8 @@ export const PROGRESSIONS = {
   andalusian: { name: 'Andalusian (i–♭VII–♭VI–V)', mode: 'minor', chords: [[0], [6], [5], [4, 'maj']] },
   minorGroove: { name: 'Minor groove (i–iv–v–i)', mode: 'minor', chords: [[0], [3], [4], [0]] },
   jazz: { name: 'Jazz ii–V–I', mode: 'major', chords: [[1, 'min7'], [4, 'dom7'], [0, 'maj7'], [0, 'maj7']] },
+  dorianVamp: { name: 'Dorian vamp (i7–IV7)', mode: 'minor', chords: [[0, 'min7'], [0, 'min7'], { semi: 5, q: 'dom7', roman: 'IV7' }, { semi: 5, q: 'dom7', roman: 'IV7' }] },
+  mixoRock: { name: 'Mixolydian rock (I–♭VII–IV–I)', mode: 'major', chords: [[0], { semi: 10, q: 'maj', roman: '♭VII' }, [3], [0]] },
   blues: {
     name: '12-bar blues', mode: 'major',
     chords: [[0, 'dom7'], [0, 'dom7'], [0, 'dom7'], [0, 'dom7'], [3, 'dom7'], [3, 'dom7'], [0, 'dom7'], [0, 'dom7'], [4, 'dom7'], [3, 'dom7'], [0, 'dom7'], [4, 'dom7']],
@@ -220,7 +222,7 @@ export function progressionLick(opts, rng, { transition = null, progression = nu
   const tonic = pickTonic(rng, opts.key, lv.tonics);
   const plan = buildPlan({ progression, transition, tonic });
   const notes = bassLine(plan, patternId, tuning, difficulty);
-  const chords = plan.bars.map((b, i) => ({ t: i * 4, d: 4, name: b.chord.name, roman: b.chord.roman }));
+  const chords = plan.bars.map((b, i) => ({ t: i * 4, d: 4, name: b.chord.name, roman: b.chord.roman, root: b.chord.root, quality: b.chord.quality }));
   const keyChanges = [];
   plan.bars.forEach((b, i) => {
     if (i === 0 || b.key !== plan.bars[i - 1].key) keyChanges.push({ t: i * 4, key: b.key });
