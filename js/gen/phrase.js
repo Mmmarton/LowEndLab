@@ -41,14 +41,14 @@ export function listPositions(tuning, key, maxFret = 12) {
 
 /** Pick a position suited to the difficulty, preferring ones that start low on a root. */
 export function choosePosition(rng, tuning, key, difficulty, { needRootLow = true } = {}) {
-  const maxFret = difficulty === 'beginner' ? 8 : 12;
+  const maxFret = difficulty === 'beginner' ? 7 : 12;
   let cands = listPositions(tuning, key, maxFret).filter((p) => !needRootLow || p.rootLow);
   if (!cands.length) cands = listPositions(tuning, key, 15);
   const weights = cands.map((p) => {
     let w = 1;
     if (p.index === 0) w += 3; // root-first box: the most "home" shape
     if (p.lo === 0) w += difficulty === 'beginner' ? 3 : 1;
-    if (difficulty === 'beginner' && p.lo > 7) w *= 0.3;
+    if (difficulty === 'beginner') w *= p.lo <= 5 ? 2 : 1;
     return [p, w];
   });
   return rng.weighted(weights);

@@ -1,0 +1,46 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>smoke</title>
+<style>body{margin:0;display:flex;font:13px monospace;background:#222;color:#eee} iframe{width:1200px;height:1050px;border:0;background:#fff} pre{flex:1;padding:8px;white-space:pre-wrap;margin:0} .fail{color:#f66} .ok{color:#6f6}</style>
+</head><body>
+<iframe id="app"></iframe>
+<pre id="log"></pre>
+<img id="hold" style="display:none">
+<script type="module">
+// Steps are defined by the page given in ?steps=<module> (default: smoke-steps.js)
+const log = document.getElementById('log');
+const params = new URLSearchParams(location.search);
+const hold = Number(params.get('hold') || 6000);
+document.getElementById('hold').src = '/__delay/' + hold;
+const frame = document.getElementById('app');
+const errors = [];
+let pass = 0, fail = 0;
+const out = (cls, msg) => { const s = document.createElement('span'); s.className = cls; s.textContent = msg + '\n'; log.append(s); };
+const ctx = {
+  frame,
+  win: () => frame.contentWindow,
+  doc: () => frame.contentDocument,
+  $: (sel) => frame.contentDocument.querySelector(sel),
+  $$: (sel) => [...frame.contentDocument.querySelectorAll(sel)],
+  wait: (ms) => new Promise((r) => setTimeout(r, ms)),
+  check(name, cond, detail = '') { if (cond) { pass++; out('ok', '✔ ' + name); } else { fail++; out('fail', '✖ ' + name + ' ' + detail); } },
+  click(sel) { const el = typeof sel === 'string' ? ctx.$(sel) : sel; if (!el) throw new Error('no element ' + sel); el.click(); },
+  byText(sel, text) { return ctx.$$(sel).find((e) => e.textContent.includes(text)); },
+  nav(page) { frame.contentWindow.location.hash = page; },
+};
+frame.addEventListener('load', async () => {
+  frame.contentWindow.addEventListener('error', (e) => errors.push(e.message));
+  frame.contentWindow.addEventListener('unhandledrejection', (e) => errors.push(String(e.reason && e.reason.message || e.reason)));
+  await ctx.wait(400);
+  try {
+    const mod = await import('./' + (params.get('steps') || 'smoke-steps.js'));
+    await mod.default(ctx);
+  } catch (e) { fail++; out('fail', '✖ step crashed: ' + e.message + '\n' + e.stack); }
+  const banner = ctx.$('#error-banner');
+  ctx.check('no error banner', banner.hidden, banner.textContent);
+  ctx.check('no uncaught errors', errors.length === 0, errors.join(' | '));
+  out(fail ? 'fail' : 'ok', `\n${pass} passed, ${fail} failed`);
+  document.title = fail ? 'SMOKE FAIL' : 'SMOKE OK';
+});
+frame.src = '/index.html' + (params.get('hash') || '#practice');
+</script>
+</body></html>

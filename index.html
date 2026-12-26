@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Low End Lab – bass practice</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎸</text></svg>">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">🎸 <b>Low End</b> Lab</div>
+    <nav id="nav">
+      <a href="#practice" data-page="practice">Practice</a>
+      <a href="#progressions" data-page="progressions">Progressions</a>
+      <a href="#check" data-page="check">Play &amp; Check</a>
+      <a href="#transcribe" data-page="transcribe">Transcribe</a>
+      <a href="#library" data-page="library">Library</a>
+    </nav>
+    <button id="settings-btn" class="icon-btn" title="Settings">⚙</button>
+  </header>
+  <main id="pages">
+    <section class="page" id="page-practice"></section>
+    <section class="page" id="page-progressions"></section>
+    <section class="page" id="page-check"></section>
+    <section class="page" id="page-transcribe"></section>
+    <section class="page" id="page-library"></section>
+  </main>
+  <div id="error-banner" hidden></div>
+  <script>
+    // Surface any error on screen (helps users report problems, and helps testing).
+    window.addEventListener('error', (e) => { const b = document.getElementById('error-banner'); b.hidden = false; b.textContent = '⚠ ' + (e.message || e) + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : ''); });
+    window.addEventListener('unhandledrejection', (e) => { const b = document.getElementById('error-banner'); b.hidden = false; b.textContent = '⚠ ' + (e.reason && e.reason.message || e.reason); });
+  </script>
+  <script type="module" src="js/main.js"></script>
+  <noscript>Low End Lab needs JavaScript.</noscript>
+</body>
+</html>
