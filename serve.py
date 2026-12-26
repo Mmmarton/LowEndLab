@@ -14,7 +14,18 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         super().end_headers()
 
 socketserver.TCPServer.allow_reuse_address = True
-with socketserver.TCPServer(("127.0.0.1", PORT), Handler) as httpd:
+
+def open_server(port):
+    # If the port is busy (e.g. the app is already running), try the next few.
+    for p in range(port, port + 20):
+        try:
+            return socketserver.TCPServer(("127.0.0.1", p), Handler), p
+        except OSError:
+            print(f"Port {p} is in use, trying {p + 1}...")
+    sys.exit("No free port found. Try: python3 serve.py 9000")
+
+httpd, PORT = open_server(PORT)
+with httpd:
     url = f"http://localhost:{PORT}/"
     print(f"Low End Lab running at {url}  (Ctrl+C to stop)")
     if "--no-browser" not in sys.argv:
