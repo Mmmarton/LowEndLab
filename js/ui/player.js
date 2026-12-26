@@ -7,6 +7,7 @@ import { drawTab, pageLayout, rowHeight, THEMES } from '../render/tab.js';
 import { drawFretboard } from '../render/fretboard.js';
 import { settings, saveSettings, onSettings } from '../store/settings.js';
 import { totalBeats, beatsPerBar } from '../core/lick.js';
+import { addPractice } from '../store/stats.js';
 
 const players = new Set();
 export const activePlayer = () => [...players].find((p) => p.isPlaying()) || null;
@@ -152,6 +153,7 @@ export class Player {
     });
     this.playBtn.textContent = '■ Stop';
     this.playBtn.classList.add('playing');
+    this._playStart = performance.now();
     this.opts.onStart?.();
     this._frame();
   }
@@ -162,6 +164,8 @@ export class Player {
   }
 
   _stopped() {
+    if (this._playStart) addPractice((performance.now() - this._playStart) / 1000);
+    this._playStart = null;
     cancelAnimationFrame(this._raf);
     this._raf = null;
     this.playBtn.textContent = '▶ Play';

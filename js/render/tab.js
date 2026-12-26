@@ -117,7 +117,7 @@ function drawStrip(ctx, s) {
         ctx.moveTo(x + 0.5, yTop);
         ctx.lineTo(x + 0.5, yBottom);
         ctx.stroke();
-        if (b < len) {
+        if (b < len && off + b < s.toBeat - 1e-6) {
           ctx.fillStyle = th.label;
           ctx.font = '10px system-ui, sans-serif';
           ctx.textAlign = 'left';
@@ -136,7 +136,7 @@ function drawStrip(ctx, s) {
     ctx.textAlign = 'left';
     for (const kc of lick.keyChanges || []) {
       const x = xOf(off + kc.t) - 6;
-      if (x < xMin - 200 || x > xMax) continue;
+      if (x < xMin - 200 || x > xMax || off + kc.t >= s.toBeat - 1e-6) continue;
       ctx.font = 'bold 11px system-ui, sans-serif';
       const label = `KEY: ${kc.key.name.toUpperCase()}`;
       const w = ctx.measureText(label).width + 10;
@@ -148,7 +148,7 @@ function drawStrip(ctx, s) {
     }
     for (const c of lick.chords || []) {
       const x = xOf(off + c.t) - 6;
-      if (x < xMin - 100 || x > xMax) continue;
+      if (x < xMin - 100 || x > xMax || off + c.t >= s.toBeat - 1e-6) continue;
       const active = beat != null && beat >= off + c.t && beat < off + c.t + c.d;
       ctx.font = `bold ${active ? 15 : 14}px system-ui, sans-serif`;
       ctx.fillStyle = th.chord;
@@ -166,7 +166,7 @@ function drawStrip(ctx, s) {
     if (beat != null && !ghostCopy) nextIdx = notes.findIndex((n) => off + n.t > beat + 1e-6);
     notes.forEach((n, i) => {
       const start = off + n.t;
-      if (start < s.fromBeat - 4 || start > s.toBeat + 0.5) return;
+      if (start < s.fromBeat - 4 || start >= s.toBeat - 1e-6) return;
       const x = xOf(start);
       if (x < xMin - 40 || x > xMax + 40) return;
       const y = yOf(n.string);

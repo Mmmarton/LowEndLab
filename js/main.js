@@ -8,6 +8,7 @@ import { TUNINGS } from './core/theory.js';
 import { initPractice } from './ui/practice.js';
 import { PAGES } from './ui/pages.js';
 import { engine } from './audio/engine.js';
+import { practiceSummary, onStats } from './store/stats.js';
 
 document.documentElement.dataset.theme = settings.theme;
 engine.volume = settings.volume;
@@ -65,3 +66,11 @@ $('#settings-btn').addEventListener('click', () => {
   dlg.addEventListener('close', () => dlg.remove());
   dlg.showModal();
 });
+
+// ---- practice stats in the top bar
+function renderStats() {
+  const { todayMin, streak } = practiceSummary();
+  $('#stats').textContent = `${streak > 1 ? `🔥 ${streak}-day streak · ` : ''}⏱ ${todayMin} min today`;
+}
+onStats(renderStats);
+renderStats();
