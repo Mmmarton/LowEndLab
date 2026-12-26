@@ -135,3 +135,24 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
 .note { width: 100%; }
 .empty { text-align: center; padding: 2.5rem; }
 @media (max-width: 520px) { .lib-list { grid-template-columns: 1fr; } }
+
+/* progressions */
+.roadmap { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 1rem; align-items: center; }
+.sections { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin-bottom: 0.6rem; }
+.section { border: 1px solid var(--line); border-radius: 10px; padding: 0.5rem 0.7rem; background: var(--panel2); }
+.sec-key { font-weight: 700; color: var(--accent); margin-bottom: 0.3rem; font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.04em; }
+.sec-chords { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.chord-chip { display: inline-flex; flex-direction: column; align-items: center; min-width: 3.2em; padding: 0.2rem 0.45rem; border-radius: 7px; background: var(--panel); border: 1px solid var(--line); }
+.chord-chip b { color: var(--chord); }
+.chord-chip small { color: var(--muted); font-size: 0.72rem; }
+.arrow { font-size: 1.4rem; color: var(--muted); }
+.cof { width: 220px; height: 220px; }
+.cof-ring { fill: none; stroke: var(--line); }
+.cof-maj, .cof-min, .cof-center { text-anchor: middle; fill: var(--muted); font: 600 12px system-ui, sans-serif; }
+.cof-min { font-size: 10px; }
+.cof-center { font-size: 9px; font-weight: 400; }
+.cof-maj.hit, .cof-min.hit { fill: var(--accent-text); }
+.cof-from { fill: var(--accent); }
+.cof-to { fill: var(--chord); }
+.cof-arrow { stroke: var(--root); stroke-width: 2.5; stroke-dasharray: 5 4; }
+@media (max-width: 700px) { .roadmap { grid-template-columns: 1fr; } }

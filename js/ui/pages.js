@@ -2,11 +2,12 @@
 // Add a page: create the module, register it here and add a <section id="page-…"> + nav link.
 import { h } from './dom.js';
 import { initLibrary } from './library.js';
+import { initProgressions } from './progressions.js';
 
 const soon = (name) => (root) => { root.append(h('div', { class: 'card' }, h('h2', {}, name), h('p', {}, 'Coming up…'))); return {}; };
 
 export const PAGES = {
-  progressions: soon('Progressions'),
+  progressions: initProgressions,
   check: soon('Play & Check'),
   transcribe: soon('Transcribe'),
   library: initLibrary,

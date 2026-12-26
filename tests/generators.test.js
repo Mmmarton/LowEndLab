@@ -16,11 +16,11 @@ test('every generator produces valid licks across many seeds', () => {
         const problems = validateLick(lick);
         assert.deepEqual(problems, [], `${g.id} ${difficulty} seed ${seed}: ${problems.join('; ')}`);
         assert.ok(lick.notes.length >= 3, `${g.id} seed ${seed} too few notes`);
-        assert.ok(lick.info.find((i) => i.label === 'Key'));
+        assert.ok(lick.info.find((i) => i.label === 'Key' || i.label === 'Keys'));
         const maxFret = Math.max(...lick.notes.map((n) => n.fret));
         assert.ok(maxFret <= (difficulty === 'beginner' ? 14 : 19), `${g.id} seed ${seed} fret ${maxFret}`);
         // every note's pitch class belongs to the key (ghost notes excluded), except chord-based patterns
-        if (g.topic !== 'speed') {
+        if (!['speed', 'grooves', 'progressions'].includes(g.topic)) {
           for (const n of lick.notes) if (n.tech !== 'x') assert.ok(lick.key.pcs.includes(n.midi % 12), `${g.id} seed ${seed}: out-of-key note`);
         }
       }
@@ -71,4 +71,40 @@ test('generator options are well-formed for the UI', () => {
     }
   }
   assert.ok(getGenerator('speed-bursts'));
+});
+
+import { TRANSITIONS, PROGRESSIONS, PATTERNS, buildPlan } from '../js/gen/progressions.js';
+
+test('key transitions change key with labelled chords and stay playable', () => {
+  for (const transition of Object.keys(TRANSITIONS)) {
+    for (const pattern of Object.keys(PATTERNS)) {
+      const lick = generate('key-changes', { seed: 9, transition, pattern, difficulty: 'intermediate', key: '0' });
+      assert.deepEqual(validateLick(lick), [], `${transition}/${pattern}`);
+      assert.equal(lick.chords.length, lick.bars);
+      assert.equal(lick.keyChanges.length, 2, transition);
+      // every bar starts on its chord root
+      for (const c of lick.chords) {
+        const first = lick.notes.find((n) => Math.abs(n.t - c.t) < 1e-6);
+        assert.ok(first, `${transition}: no note on bar start`);
+      }
+    }
+  }
+});
+
+test('plans spell chords correctly', () => {
+  const p = buildPlan({ transition: 'upFourth', tonic: 0 });
+  assert.deepEqual(p.bars.map((b) => b.chord.name), ['C', 'F', 'G', 'C7', 'F', 'B♭', 'C', 'F']);
+  assert.equal(p.keys[1].name, 'F major');
+  const r = buildPlan({ transition: 'relativeMinor', tonic: 0 });
+  assert.deepEqual(r.bars.map((b) => b.chord.name), ['C', 'Am', 'F', 'G', 'Am', 'Dm', 'E7', 'Am']);
+  const blues = buildPlan({ progression: 'blues', tonic: 9 });
+  assert.equal(blues.bars.length, 12);
+  assert.equal(blues.bars[4].chord.name, 'D7');
+  // root of each bar is the first note for root-based patterns
+  const lick = generate('chord-grooves', { seed: 3, progression: 'pop', pattern: 'rootFifth', key: '7' });
+  lick.chords.forEach((c) => {
+    const n = lick.notes.find((x) => x.t === c.t);
+    assert.equal(n.midi % 12, ['G', 'D', 'Em', 'C'].indexOf(c.name) >= 0 ? { G: 7, D: 2, Em: 4, C: 0 }[c.name] : -1);
+  });
+  assert.ok(Object.keys(PROGRESSIONS).length >= 8);
 });

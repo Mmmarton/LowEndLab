@@ -2,5 +2,6 @@
 import './licks.js';
 import './scales.js';
 import './speed.js';
+import './progressions.js';
 
 export * from './registry.js';

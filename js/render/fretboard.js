@@ -15,11 +15,11 @@ export function drawFretboard(ctx, width, height, { lick, active = -1, next = -1
   const nStr = tuning.strings.length;
   const maxNoteFret = Math.max(0, ...lick.notes.map((n) => n.fret), ...(lick.meta?.box || []).map((n) => n.fret));
   const frets = Math.max(12, Math.min(20, maxNoteFret + 2));
-  const left = 30, right = 10, top = 16, bottom = 22;
+  const left = 46, right = 10, top = 16, bottom = 22;
   const fw = (width - left - right) / frets;
   const sg = (height - top - bottom) / (nStr - 1);
   const yOf = (s) => top + (nStr - 1 - s) * sg;
-  const xOf = (f) => (f === 0 ? left - 13 : left + (f - 0.5) * fw);
+  const xOf = (f) => (f === 0 ? left - 15 : left + (f - 0.5) * fw);
 
   // inlays
   ctx.fillStyle = theme.beat;
@@ -55,7 +55,7 @@ export function drawFretboard(ctx, width, height, { lick, active = -1, next = -1
     ctx.font = 'bold 11px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(tuning.labels[s], 8, yOf(s));
+    ctx.fillText(tuning.labels[s], 10, yOf(s));
     ctx.textBaseline = 'alphabetic';
   }
 
