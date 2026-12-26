@@ -56,6 +56,7 @@ export function makeKey(tonicPc, scaleId) {
   return {
     tonic: mod12(tonicPc),
     scale: scaleId,
+    family: scale.family,
     flats,
     tonicName,
     name: `${tonicName} ${modeWord}`,
