@@ -1,5 +1,9 @@
 // Play & Check scoring: compare detected pitch frames with the expected notes.
 // Pure function – frames come in with `beat` positions already latency-corrected.
+// Bent notes are judged on the pitch you bend to. Chords (several notes starting
+// together) are judged on timing plus pitch: most pitches heard must belong to the chord.
+
+import { soundingMidi } from '../core/lick.js';
 
 const EPS = 1e-6;
 
@@ -18,15 +22,52 @@ export function scoreTake(notes, frames, { bpm, octaveLenient = true, goodMs = 9
   const offsets = [];
   const usable = frames.filter((f) => f.midi != null && f.clarity > 0.55);
 
+  const chordOf = notes.map((n, i) => notes.filter((m, j) => j !== i && Math.abs(m.t - n.t) < EPS).length > 0);
   notes.forEach((n, i) => {
     if (n.tech === 'x') return; // ghost notes are percussive – not pitch-checked
+    if (chordOf[i]) {
+      // judge a chord once, on its first note; copy the mark to the others
+      const first = notes.findIndex((m) => Math.abs(m.t - n.t) < EPS && m.tech !== 'x');
+      if (first !== i) { marks[i] = marks[first]; return; }
+      const group = notes.filter((m) => Math.abs(m.t - n.t) < EPS);
+      const winEnd = n.t + Math.max(n.d, 0.5) * 0.95;
+      if (winEnd > upTo + EPS) return;
+      // like single notes: never look earlier than the middle of the previous attack (it may still ring)
+      const prevAttack = notes.filter((m) => m.t < n.t - EPS).pop();
+      const winStart = Math.max(n.t - early, prevAttack ? prevAttack.t + prevAttack.d * 0.5 : -Infinity);
+      const pcs = group.map((m) => soundingMidi(m) % 12);
+      const inChord = (f) => pcs.some((pc) => { const d = ((f.midi - pc) % 12 + 12) % 12; return d < 0.6 || d > 11.4; });
+      // a strum only counts when the pitches heard belong to the chord (a wrong chord or a muted scrape fails)
+      const inWin = frames.filter((f) => f.beat >= winStart && f.beat <= winEnd);
+      const pitched = inWin.filter((f) => f.midi != null && f.clarity > 0.35);
+      const matching = pitched.filter(inChord);
+      const hitFrame = matching.length >= 2 && matching.length >= pitched.length * 0.5 ? matching[0] : null;
+      judged++;
+      if (!hitFrame) { marks[i] = 'miss'; missed++; perNote.push({ i, status: 'miss' }); return; }
+      // same chord strummed again: the pitch does not change, so time it by the attack (level jump) if we see one
+      const prevGroup = prevAttack ? notes.filter((m) => Math.abs(m.t - prevAttack.t) < EPS) : [];
+      const repeated = prevAttack && Math.abs(prevAttack.t + prevAttack.d - n.t) < 0.3 && prevGroup.every((m) => pcs.includes(soundingMidi(m) % 12));
+      let onsetBeat = hitFrame.beat;
+      if (repeated) {
+        const attack = inWin.find((f, j) => j > 0 && (f.env ?? 0) > 1.4 * (inWin[j - 1].env ?? Infinity) && (f.env ?? 0) > 0.02);
+        onsetBeat = attack ? attack.beat : n.t;
+      }
+      const offsetMs = (onsetBeat - n.t) * msPerBeat;
+      const status = Math.abs(offsetMs) <= goodMs * 1.3 ? 'hit' : 'late';
+      marks[i] = status;
+      offsets.push(offsetMs);
+      if (status === 'hit') { hits++; points += 1; } else { late++; points += 0.6; }
+      perNote.push({ i, status, offsetMs });
+      return;
+    }
     const winEnd = n.t + Math.max(n.d, 0.5) * 0.95;
     if (winEnd > upTo + EPS) return;
     const before = notes[i - 1];
     // never look earlier than the middle of the previous note (avoids catching it still ringing)
     const winStart = Math.max(n.t - early, before ? before.t + before.d * 0.5 : -Infinity);
+    const target = soundingMidi(n);
     const matches = (f) => {
-      const diff = f.midi - n.midi;
+      const diff = f.midi - target;
       const dist = octaveLenient ? Math.abs(diff - 12 * Math.round(diff / 12)) : Math.abs(diff);
       return dist < 0.6;
     };
@@ -42,7 +83,7 @@ export function scoreTake(notes, frames, { bpm, octaveLenient = true, goodMs = 9
     }
     // onset = first matching frame; if the same pitch was already ringing (repeated note) we can't see the attack, so trust it
     const prev = notes[i - 1];
-    const repeated = prev && prev.midi === n.midi && Math.abs(prev.t + prev.d - n.t) < EPS;
+    const repeated = prev && soundingMidi(prev) === target && Math.abs(prev.t + prev.d - n.t) < EPS;
     const offsetMs = repeated ? 0 : (good[0].beat - n.t) * msPerBeat;
     const status = Math.abs(offsetMs) <= goodMs ? 'hit' : 'late';
     marks[i] = status;

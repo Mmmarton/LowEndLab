@@ -15,16 +15,21 @@ export const mod12 = (n) => ((n % 12) + 12) % 12;
  * Add a scale here and every generator can use it.
  */
 export const SCALES = {
-  minorPentatonic: { name: 'Minor pentatonic', steps: [0, 3, 5, 7, 10], family: 'minor', relOffset: 3, chordTones: [0, 3, 7, 10] },
-  majorPentatonic: { name: 'Major pentatonic', steps: [0, 2, 4, 7, 9], family: 'major', relOffset: 0, chordTones: [0, 4, 7] },
-  blues: { name: 'Blues scale', steps: [0, 3, 5, 6, 7, 10], family: 'minor', relOffset: 3, chordTones: [0, 3, 7, 10] },
-  major: { name: 'Major (Ionian)', steps: [0, 2, 4, 5, 7, 9, 11], family: 'major', relOffset: 0, chordTones: [0, 4, 7] },
-  minor: { name: 'Natural minor (Aeolian)', steps: [0, 2, 3, 5, 7, 8, 10], family: 'minor', relOffset: 3, chordTones: [0, 3, 7] },
-  dorian: { name: 'Dorian', steps: [0, 2, 3, 5, 7, 9, 10], family: 'minor', relOffset: 10, chordTones: [0, 3, 7, 10] },
-  mixolydian: { name: 'Mixolydian', steps: [0, 2, 4, 5, 7, 9, 10], family: 'major', relOffset: 5, chordTones: [0, 4, 7, 10] },
+  minorPentatonic: { name: 'Minor pentatonic', steps: [0, 3, 5, 7, 10], family: 'minor', word: 'minor', relOffset: 3, chordTones: [0, 3, 7, 10] },
+  majorPentatonic: { name: 'Major pentatonic', steps: [0, 2, 4, 7, 9], family: 'major', word: 'major', relOffset: 0, chordTones: [0, 4, 7] },
+  blues: { name: 'Blues scale', steps: [0, 3, 5, 6, 7, 10], family: 'minor', word: 'minor', relOffset: 3, chordTones: [0, 3, 7, 10] },
+  majorBlues: { name: 'Major blues', steps: [0, 2, 3, 4, 7, 9], family: 'major', word: 'major', relOffset: 0, chordTones: [0, 4, 7] },
+  major: { name: 'Major (Ionian)', steps: [0, 2, 4, 5, 7, 9, 11], family: 'major', word: 'major', relOffset: 0, chordTones: [0, 4, 7] },
+  minor: { name: 'Natural minor (Aeolian)', steps: [0, 2, 3, 5, 7, 8, 10], family: 'minor', word: 'minor', relOffset: 3, chordTones: [0, 3, 7] },
+  dorian: { name: 'Dorian', steps: [0, 2, 3, 5, 7, 9, 10], family: 'minor', word: 'dorian', relOffset: 10, chordTones: [0, 3, 7, 10] },
+  phrygian: { name: 'Phrygian', steps: [0, 1, 3, 5, 7, 8, 10], family: 'minor', word: 'phrygian', relOffset: 8, chordTones: [0, 3, 7] },
+  lydian: { name: 'Lydian', steps: [0, 2, 4, 6, 7, 9, 11], family: 'major', word: 'lydian', relOffset: 7, chordTones: [0, 4, 7, 11] },
+  mixolydian: { name: 'Mixolydian', steps: [0, 2, 4, 5, 7, 9, 10], family: 'major', word: 'mixolydian', relOffset: 5, chordTones: [0, 4, 7, 10] },
+  locrian: { name: 'Locrian', steps: [0, 1, 3, 5, 6, 8, 10], family: 'minor', word: 'locrian', relOffset: 1, chordTones: [0, 3, 6] },
+  harmonicMinor: { name: 'Harmonic minor', steps: [0, 2, 3, 5, 7, 8, 11], family: 'minor', word: 'harmonic minor', relOffset: 3, chordTones: [0, 3, 7] },
+  melodicMinor: { name: 'Melodic minor', steps: [0, 2, 3, 5, 7, 9, 11], family: 'minor', word: 'melodic minor', relOffset: 3, chordTones: [0, 3, 7] },
+  phrygianDominant: { name: 'Phrygian dominant', steps: [0, 1, 4, 5, 7, 8, 10], family: 'major', word: 'phrygian dominant', relOffset: 8, chordTones: [0, 4, 7] },
 };
-
-export const MODE_WORD = { minor: 'minor', major: 'major', dorian: 'dorian', mixolydian: 'mixolydian' };
 
 export function relativeMajorPc(tonicPc, scaleId) {
   return mod12(tonicPc + SCALES[scaleId].relOffset);
@@ -52,7 +57,7 @@ export function makeKey(tonicPc, scaleId) {
   if (!scale) throw new Error(`Unknown scale ${scaleId}`);
   const flats = prefersFlats(tonicPc, scaleId);
   const tonicName = pcName(tonicPc, flats);
-  const modeWord = scaleId === 'dorian' || scaleId === 'mixolydian' ? MODE_WORD[scaleId] : scale.family;
+  const modeWord = scale.word || scale.family;
   return {
     tonic: mod12(tonicPc),
     scale: scaleId,
@@ -85,6 +90,8 @@ export const CHORD_QUALITIES = {
   dom7: { suffix: '7', tones: [0, 4, 7, 10] },
   min7: { suffix: 'm7', tones: [0, 3, 7, 10] },
   maj7: { suffix: 'maj7', tones: [0, 4, 7, 11] },
+  hdim: { suffix: 'm7♭5', tones: [0, 3, 6, 10] },
+  pow: { suffix: '5', tones: [0, 7] },
 };
 
 export function makeChord(rootPc, quality, flats = false) {
@@ -121,8 +128,8 @@ export function diatonicChord(tonicPc, mode, degree, quality = null) {
   // Roman numeral: accidental relative to the major scale, case by quality.
   const accidental = steps[d] < MAJOR_STEPS[d] ? '♭' : '';
   let numeral = ROMAN[d];
-  if (q === 'min' || q === 'min7' || q === 'dim') numeral = numeral.toLowerCase();
-  const suffix = q === 'dim' ? '°' : q === 'dom7' ? '7' : q === 'min7' ? '7' : q === 'maj7' ? 'maj7' : '';
+  if (q === 'min' || q === 'min7' || q === 'dim' || q === 'hdim') numeral = numeral.toLowerCase();
+  const suffix = q === 'hdim' ? 'ø7' : q === 'dim' ? '°' : q === 'dom7' ? '7' : q === 'min7' ? '7' : q === 'maj7' ? 'maj7' : '';
   chord.roman = accidental + numeral + suffix;
   chord.degree = d;
   return chord;
@@ -130,11 +137,24 @@ export function diatonicChord(tonicPc, mode, degree, quality = null) {
 
 // ---------------------------------------------------------------- tunings & fretboard
 
-export const TUNINGS = {
-  bass4: { id: 'bass4', name: '4-string (E A D G)', strings: [28, 33, 38, 43], labels: ['E', 'A', 'D', 'G'] },
-  bass5: { id: 'bass5', name: '5-string (B E A D G)', strings: [23, 28, 33, 38, 43], labels: ['B', 'E', 'A', 'D', 'G'] },
-  dropD: { id: 'dropD', name: 'Drop D (D A D G)', strings: [26, 33, 38, 43], labels: ['D', 'A', 'D', 'G'] },
+export const INSTRUMENTS = {
+  bass: { id: 'bass', name: 'Bass', icon: '🎸', defaultTuning: 'bass4', pitch: { minFreq: 32, maxFreq: 420 } },
+  guitar: { id: 'guitar', name: 'Guitar', icon: '🎸', defaultTuning: 'guitar6', pitch: { minFreq: 70, maxFreq: 1400 } },
 };
+
+export const TUNINGS = {
+  bass4: { id: 'bass4', instrument: 'bass', name: '4-string (E A D G)', strings: [28, 33, 38, 43], labels: ['E', 'A', 'D', 'G'] },
+  bass5: { id: 'bass5', instrument: 'bass', name: '5-string (B E A D G)', strings: [23, 28, 33, 38, 43], labels: ['B', 'E', 'A', 'D', 'G'] },
+  dropD: { id: 'dropD', instrument: 'bass', name: 'Drop D (D A D G)', strings: [26, 33, 38, 43], labels: ['D', 'A', 'D', 'G'] },
+  guitar6: { id: 'guitar6', instrument: 'guitar', name: 'Standard (E A D G B E)', strings: [40, 45, 50, 55, 59, 64], labels: ['E', 'A', 'D', 'G', 'B', 'e'] },
+  guitarDropD: { id: 'guitarDropD', instrument: 'guitar', name: 'Drop D (D A D G B E)', strings: [38, 45, 50, 55, 59, 64], labels: ['D', 'A', 'D', 'G', 'B', 'e'] },
+  guitarHalfDown: { id: 'guitarHalfDown', instrument: 'guitar', name: 'Half step down (E♭ A♭ D♭ G♭ B♭ E♭)', strings: [39, 44, 49, 54, 58, 63], labels: ['E♭', 'A♭', 'D♭', 'G♭', 'B♭', 'e♭'] },
+  guitar7: { id: 'guitar7', instrument: 'guitar', name: '7-string (B E A D G B E)', strings: [35, 40, 45, 50, 55, 59, 64], labels: ['B', 'E', 'A', 'D', 'G', 'B', 'e'] },
+};
+
+export const instrumentOf = (tuningId) => (TUNINGS[tuningId] || TUNINGS.bass4).instrument;
+export const isGuitar = (tuning) => (typeof tuning === 'string' ? instrumentOf(tuning) : tuning?.instrument) === 'guitar';
+export const tuningsFor = (instrument) => Object.values(TUNINGS).filter((t) => t.instrument === instrument);
 export const MAX_FRET = 20;
 
 export const fretMidi = (tuning, string, fret) => tuning.strings[string] + fret;

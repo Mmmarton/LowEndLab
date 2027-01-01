@@ -3,28 +3,52 @@ import assert from 'node:assert/strict';
 import { generate, listGenerators, getGenerator } from '../js/gen/index.js';
 import { validateLick, totalBeats } from '../js/core/lick.js';
 import { STYLE_IDS } from '../js/gen/styles.js';
+import { LEVELS, soundingMidi } from '../js/core/lick.js';
+import { bandDistance } from '../js/core/difficulty.js';
 
-const LEVELS = ['beginner', 'intermediate'];
+const TUNINGS_TO_TEST = ['bass4', 'guitar6'];
 
-test('every generator produces valid licks across many seeds', () => {
+test('every generator produces valid licks across many seeds, levels and instruments', () => {
   const gens = listGenerators();
   assert.ok(gens.length >= 3);
-  for (const g of gens) {
+  for (const tuning of TUNINGS_TO_TEST) for (const g of listGenerators(null, tuning === 'bass4' ? 'bass' : 'guitar')) {
     for (const difficulty of LEVELS) {
-      for (let seed = 1; seed <= 150; seed++) {
-        const lick = generate(g.id, { seed, difficulty });
+      for (let seed = 1; seed <= 60; seed++) {
+        const lick = generate(g.id, { seed, difficulty, tuning });
         const problems = validateLick(lick);
         assert.deepEqual(problems, [], `${g.id} ${difficulty} seed ${seed}: ${problems.join('; ')}`);
         assert.ok(lick.notes.length >= 3, `${g.id} seed ${seed} too few notes`);
         assert.ok(lick.info.find((i) => i.label === 'Key' || i.label === 'Keys'));
         const maxFret = Math.max(...lick.notes.map((n) => n.fret));
-        assert.ok(maxFret <= (difficulty === 'beginner' ? 14 : 19), `${g.id} seed ${seed} fret ${maxFret}`);
+        assert.ok(maxFret <= (difficulty === 'advanced' ? 19 : 16), `${g.id} seed ${seed} fret ${maxFret}`);
+        assert.equal(lick.tuning, tuning);
         // every note's pitch class belongs to the key (ghost notes excluded), except chord-based patterns
-        if (!['speed', 'grooves', 'progressions'].includes(g.topic)) {
-          for (const n of lick.notes) if (n.tech !== 'x') assert.ok(lick.key.pcs.includes(n.midi % 12), `${g.id} seed ${seed}: out-of-key note`);
+        if (!['speed', 'grooves', 'progressions', 'chords'].includes(g.topic)) {
+          for (const n of lick.notes) if (n.tech !== 'x') assert.ok(lick.key.pcs.includes(soundingMidi(n) % 12), `${g.id} seed ${seed}: out-of-key note`);
         }
       }
     }
+  }
+});
+
+test('levels mean the same thing everywhere: ratings land in their band', () => {
+  for (const tuning of TUNINGS_TO_TEST) for (const g of listGenerators(null, tuning === 'bass4' ? 'bass' : 'guitar')) {
+    for (const difficulty of LEVELS) {
+      let inBand = 0;
+      const means = [];
+      for (let seed = 1; seed <= 40; seed++) {
+        const lick = generate(g.id, { seed, difficulty, tuning });
+        if (bandDistance(lick.rating, difficulty) === 0) inBand++;
+        means.push(lick.rating);
+      }
+      assert.ok(inBand >= 34, `${tuning} ${g.id} ${difficulty}: only ${inBand}/40 in band`);
+    }
+  }
+  // and harder levels are harder on average
+  for (const g of listGenerators(null, 'bass')) {
+    const avg = (d) => { let s = 0; for (let seed = 1; seed <= 20; seed++) s += generate(g.id, { seed, difficulty: d }).rating; return s / 20; };
+    const a = LEVELS.map(avg);
+    for (let i = 1; i < a.length; i++) assert.ok(a[i] > a[i - 1], `${g.id}: ${LEVELS[i]} not harder (${a.map((x) => x.toFixed(1))})`);
   }
 });
 

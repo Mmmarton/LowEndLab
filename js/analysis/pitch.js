@@ -1,6 +1,7 @@
-// Monophonic pitch detection tuned for bass (≈30–420 Hz) using the YIN algorithm.
-// The signal is downsampled ×4 first: bass fundamentals are low, so this keeps
-// the cost tiny (≈0.25M multiply-adds per frame) on any machine.
+// Monophonic pitch detection using the YIN algorithm. Default range is bass
+// (≈30–420 Hz); pass INSTRUMENTS.guitar.pitch for guitar (≈70–1400 Hz).
+// The signal is downsampled first (×4 for bass, ×2 for guitar) so the cost stays
+// tiny on any machine while high notes keep enough samples per period.
 
 import { freqToMidi } from '../core/theory.js';
 
@@ -27,7 +28,9 @@ function downsample(buf, factor) {
 export function detectPitch(buf, sampleRate, { minFreq = 32, maxFreq = 420, threshold = 0.15, gate = 0.008 } = {}) {
   const level = rms(buf);
   if (level < gate) return null;
-  const factor = sampleRate >= 32000 ? 4 : sampleRate >= 16000 ? 2 : 1;
+  // keep ≥ ~16 samples per period of the highest note we look for
+  let factor = sampleRate >= 32000 ? 4 : sampleRate >= 16000 ? 2 : 1;
+  while (factor > 1 && sampleRate / factor / maxFreq < 16) factor /= 2;
   const x = factor > 1 ? downsample(buf, factor) : buf;
   const sr = sampleRate / factor;
   const maxLag = Math.min(Math.floor(sr / minFreq), Math.floor(x.length / 2));

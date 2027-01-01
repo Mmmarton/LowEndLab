@@ -34,3 +34,21 @@ test('scheduler plays every note exactly once per loop, clicks on every beat', (
   const off = lick.notes.findIndex((n) => Math.abs(n.t % 1 - 0.5) < 1e-9);
   if (off >= 0) assert.ok(notes[off].time > lick.notes[off].t * 0.5 + 2);
 });
+
+test('playback can start mid-lick: count-in before the start beat, earlier notes skipped', () => {
+  const lick = generate('groove-licks', { seed: 5, bars: '2', style: 'rock' });
+  const e = new AudioEngine();
+  const notes = [], clicks = [];
+  e.playNote = (time, midi) => notes.push({ time, midi });
+  e._click = (time, accent, countIn) => clicks.push({ time, accent, countIn });
+  const start = 3;
+  Object.assign(e, { lick, bpm: 120, loop: false, len: totalBeats(lick), anchorTime: 0, startBeat: start, countIn: 4, anchorBeat: start - 4, bassOn: true, clickOn: false });
+  e._scheduleRange(start - 4, e.len);
+  assert.equal(clicks.length, 4);
+  assert.ok(clicks.every((c) => c.countIn));
+  assert.ok(clicks[0].accent && !clicks[1].accent);
+  assert.equal(notes.length, lick.notes.filter((n) => n.t >= start).length);
+  assert.equal(e.countInNumber(start - 4 + 0.1), 1);
+  assert.equal(e.countInNumber(start - 0.1), 4);
+  assert.equal(e.countInNumber(start + 0.1), 0);
+});

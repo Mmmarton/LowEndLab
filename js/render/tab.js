@@ -2,6 +2,8 @@
 //   scroll – one long line; playhead glides to 30% of the width, then the tab scrolls
 //            under it (loops are drawn back-to-back so the next pass is always visible)
 //   page   – bars wrap into rows like sheet music; a cursor moves through them
+// When stopped/paused a dimmer cursor shows where playback will start; drawTab
+// returns beatAt(x, y) so clicks on the tab can move it.
 // The same drawing code is used for PNG export (render/exportImage.js).
 
 import { tuningOf, beatsPerBar, totalBeats } from '../core/lick.js';
@@ -78,7 +80,8 @@ function roundRect(ctx, x, y, w, h, r) {
 
 /**
  * Draw one horizontal strip of tab.
- * s = { lick, theme, y0, xOf(beat), fromBeat, toBeat, copies: [k...], beat, marks, markLoop, xMin, xMax }
+ * s = { lick, theme, y0, xOf(beat), fromBeat, toBeat, copies: [k...], beat, cursor, marks, markLoop, xMin, xMax }
+ *   beat = live playback position (null when stopped); cursor = where playback starts (idle)
  */
 function drawStrip(ctx, s) {
   const { lick, theme: th, y0, xOf } = s;
@@ -162,8 +165,14 @@ function drawStrip(ctx, s) {
     }
     // notes
     const notes = lick.notes;
-    let nextIdx = -1;
-    if (beat != null && !ghostCopy) nextIdx = notes.findIndex((n) => off + n.t > beat + 1e-6);
+    // "next" = every note of the next attack (a whole chord lights up together)
+    let nextT = null;
+    if (!ghostCopy) {
+      if (beat != null) nextT = notes.find((n) => off + n.t > beat + 1e-6)?.t ?? null;
+      else if (s.cursor != null && k === 0) nextT = notes.find((n) => n.t >= s.cursor - 1e-6)?.t ?? null;
+    }
+    const strumAt = new Map((lick.meta?.strums || []).map((st) => [st.t, st]));
+    let countedT = null;
     notes.forEach((n, i) => {
       const start = off + n.t;
       if (start < s.fromBeat - 4 || start >= s.toBeat - 1e-6) return;
@@ -194,7 +203,7 @@ function drawStrip(ctx, s) {
       }
       // technique connectors
       const prev = notes[i - 1];
-      if (prev && n.tech && n.tech !== 'x') {
+      if (prev && n.tech && n.tech !== 'x' && n.tech !== 'b' && prev.string === n.string) {
         const px = xOf(off + prev.t);
         const py = yOf(prev.string);
         ctx.strokeStyle = th.label;
@@ -224,7 +233,8 @@ function drawStrip(ctx, s) {
       ctx.fillStyle = bg;
       roundRect(ctx, x - bw / 2, y - bh / 2, bw, bh, 5);
       ctx.fill();
-      if (i === nextIdx && !active) {
+      const isNext = nextT != null && Math.abs(n.t - nextT) < 1e-6;
+      if (isNext && !active) {
         ctx.strokeStyle = th.next;
         ctx.lineWidth = 2;
         ctx.stroke();
@@ -238,14 +248,39 @@ function drawStrip(ctx, s) {
       ctx.textBaseline = 'middle';
       ctx.fillText(label, x, y + 1);
       ctx.textBaseline = 'alphabetic';
-      // counting syllable
-      ctx.font = `${active ? 'bold ' : ''}12px system-ui, sans-serif`;
-      ctx.fillStyle = active ? th.countActive : th.count;
-      ctx.fillText(countSyllable(n.t, bpb), x, yBottom + 24);
+      if (n.tech === 'b') drawBend(ctx, th, x + bw / 2, y, n.bend || 2);
+      // counting syllable (once per attack; strummed chords get ↓/↑)
+      if (countedT !== n.t) {
+        countedT = n.t;
+        const st = strumAt.get(n.t);
+        ctx.font = `${active ? 'bold ' : ''}12px system-ui, sans-serif`;
+        ctx.fillStyle = active ? th.countActive : th.count;
+        ctx.fillText((st ? (st.dir === 'U' ? '↑' : '↓') : '') + countSyllable(n.t, bpb), x, yBottom + 24);
+      }
       ctx.globalAlpha = 1;
     });
     ctx.globalAlpha = 1;
   }
+}
+
+/** Bend arrow: curves up from the note, labelled "full" (whole step) or "½". */
+function drawBend(ctx, th, x, y, semis) {
+  ctx.strokeStyle = th.label;
+  ctx.fillStyle = th.label;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(x + 2, y);
+  ctx.quadraticCurveTo(x + 14, y, x + 14, y - 16);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(x + 10, y - 12);
+  ctx.lineTo(x + 14, y - 19);
+  ctx.lineTo(x + 18, y - 12);
+  ctx.closePath();
+  ctx.fill();
+  ctx.font = 'bold 10px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(semis >= 2 ? 'full' : '½', x + 14, y - 22);
 }
 
 function drawLabels(ctx, lick, th, y0) {
@@ -262,45 +297,56 @@ function drawLabels(ctx, lick, th, y0) {
 }
 
 /**
- * Main entry. view = { mode, zoom, beat (absolute, may be negative), loop, marks, markLoop, theme }
- * Returns the y of the current row (page mode) so callers can auto-scroll.
+ * Main entry. view = { mode, zoom, beat (live position or null), cursor (idle start position),
+ *                      countIn (1..4 while counting in, else 0), loop, marks, markLoop, theme }
+ * Returns { rowY, ppb, beatAt(x, y) }: rowY = y of the current row (page mode, for
+ * auto-scroll); beatAt maps a click to a beat inside the lick (or null).
  */
 export function drawTab(ctx, lick, width, height, view) {
   const th = view.theme || THEMES.dark;
   ctx.fillStyle = th.bg;
   ctx.fillRect(0, 0, width, height);
-  if (!lick) return 0;
+  if (!lick) return { rowY: 0, ppb: 1, beatAt: () => null };
   const len = totalBeats(lick);
   const bpb = beatsPerBar(lick);
-  const beat = view.beat;
+  const beat = view.beat != null && view.beat < 0 ? null : view.beat; // negative = count-in (legacy callers)
+  const cursor = beat == null ? view.cursor ?? null : null;
+  const countIn = view.countIn || (view.beat != null && view.beat < 0 ? Math.floor(view.beat + bpb) + 1 : 0);
   let currentRowY = 0;
 
   if (view.mode === 'page') {
     const L = pageLayout(lick, width, view.zoom);
-    const local = beat == null ? null : beat < 0 ? beat : beat % len;
+    const local = beat == null ? null : beat % len;
+    const pos = local ?? cursor;
     for (let r = 0; r < L.rows; r++) {
       const fromBeat = r * L.barsPerRow * bpb;
       const toBeat = Math.min(len, fromBeat + L.barsPerRow * bpb);
       const y0 = r * L.rowH + 4;
       const xOf = (b) => LEFT + INSET + (b - fromBeat) * L.ppb;
       drawStrip(ctx, {
-        lick, theme: th, y0, xOf, fromBeat, toBeat, copies: [0], beat: local, marks: view.marks, markLoop: null,
+        lick, theme: th, y0, xOf, fromBeat, toBeat, copies: [0], beat: local, cursor, marks: view.marks, markLoop: null,
         xMin: LEFT, xMax: xOf(toBeat) - INSET * 0.55,
       });
       drawLabels(ctx, lick, th, y0);
-      if (local != null && local >= fromBeat && local < toBeat) {
+      if (pos != null && pos >= fromBeat && (pos < toBeat || (r === L.rows - 1 && pos <= toBeat))) {
         currentRowY = y0;
-        drawPlayhead(ctx, th, xOf(local), y0 + TOP - 14, y0 + rowHeight(lick) - 12);
+        drawPlayhead(ctx, th, xOf(pos), y0 + TOP - 14, y0 + rowHeight(lick) - 12, local == null);
       }
     }
-    if (local != null && local < 0) drawCountIn(ctx, th, width, Math.min(height, L.rowH), local, bpb);
-    return currentRowY;
+    if (countIn) drawCountIn(ctx, th, width, Math.min(height, L.rowH), countIn);
+    const beatAt = (x, y) => {
+      const r = Math.max(0, Math.min(L.rows - 1, Math.floor((y - 4) / L.rowH)));
+      const fromBeat = r * L.barsPerRow * bpb;
+      const toBeat = Math.min(len, fromBeat + L.barsPerRow * bpb);
+      return Math.max(fromBeat, Math.min(toBeat - 1e-3, fromBeat + (x - LEFT - INSET) / L.ppb));
+    };
+    return { rowY: currentRowY, ppb: L.ppb, beatAt };
   }
 
   // scroll mode
   const ppb = pixelsPerBeat(lick, view.zoom);
   const phX = Math.max(LEFT + INSET + 40, width * 0.3);
-  const b = beat ?? 0;
+  const b = beat ?? cursor ?? 0;
   const camBeat = Math.max(0, b - (phX - LEFT - INSET) / ppb);
   const xOf = (x) => LEFT + INSET + (x - camBeat) * ppb;
   const fromBeat = camBeat - 1;
@@ -311,25 +357,31 @@ export function drawTab(ctx, lick, width, height, view) {
   const y0 = Math.max(4, (height - rowHeight(lick)) / 2);
   const xMax = view.loop ? width : Math.min(width, xOf(len) - INSET * 0.55);
   drawStrip(ctx, {
-    lick, theme: th, y0, xOf, fromBeat, toBeat, copies, beat, marks: view.marks, markLoop: view.markLoop,
+    lick, theme: th, y0, xOf, fromBeat, toBeat, copies, beat, cursor, marks: view.marks, markLoop: view.markLoop,
     xMin: LEFT, xMax,
   });
   drawLabels(ctx, lick, th, y0);
-  if (beat != null) {
-    drawPlayhead(ctx, th, xOf(b), y0 + TOP - 14, y0 + rowHeight(lick) - 12);
-    if (beat < 0) drawCountIn(ctx, th, width, height, beat, bpb);
-  }
-  return y0;
+  if (beat != null || cursor != null) drawPlayhead(ctx, th, xOf(b), y0 + TOP - 14, y0 + rowHeight(lick) - 12, beat == null);
+  if (countIn) drawCountIn(ctx, th, width, height, countIn);
+  const beatAt = (x) => {
+    const raw = camBeat + (x - LEFT - INSET) / ppb;
+    if (raw < 0) return 0;
+    if (!view.loop && raw > len) return len - 1e-3;
+    return ((raw % len) + len) % len;
+  };
+  return { rowY: y0, ppb, beatAt };
 }
 
-function drawPlayhead(ctx, th, x, y1, y2) {
+function drawPlayhead(ctx, th, x, y1, y2, idle = false) {
   ctx.strokeStyle = th.playhead;
-  ctx.lineWidth = 2.5;
-  ctx.globalAlpha = 0.85;
+  ctx.lineWidth = idle ? 2 : 2.5;
+  ctx.globalAlpha = idle ? 0.55 : 0.85;
+  if (idle) ctx.setLineDash([5, 4]);
   ctx.beginPath();
   ctx.moveTo(x, y1);
   ctx.lineTo(x, y2);
   ctx.stroke();
+  ctx.setLineDash([]);
   ctx.globalAlpha = 1;
   ctx.fillStyle = th.playhead;
   ctx.beginPath();
@@ -340,14 +392,13 @@ function drawPlayhead(ctx, th, x, y1, y2) {
   ctx.fill();
 }
 
-function drawCountIn(ctx, th, width, height, beat, bpb) {
-  const n = Math.floor(beat + bpb) + 1; // 1..bpb
+function drawCountIn(ctx, th, width, height, n) {
   ctx.fillStyle = th.overlay;
   ctx.fillRect(width / 2 - 60, height / 2 - 40, 120, 80);
   ctx.fillStyle = th.active;
   ctx.font = 'bold 54px system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(String(Math.max(1, Math.min(bpb, n))), width / 2, height / 2 + 2);
+  ctx.fillText(String(n), width / 2, height / 2 + 2);
   ctx.textBaseline = 'alphabetic';
 }

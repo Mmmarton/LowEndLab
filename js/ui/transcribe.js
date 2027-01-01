@@ -9,6 +9,7 @@ import { transcribe, segmentNotes, estimateTempo } from '../analysis/transcribe.
 import { engine } from '../audio/engine.js';
 import { settings } from '../store/settings.js';
 import { createLick } from '../core/lick.js';
+import { INSTRUMENTS, instrumentOf } from '../core/theory.js';
 import { lickHeader } from './lickview.js';
 import { renderSuggestions } from './suggestions.js';
 import { octave } from '../suggest/transforms.js';
@@ -31,7 +32,7 @@ export function initTranscribe(root) {
 
   const side = h('aside', { class: 'sidebar' },
     h('h3', { class: 'side-title' }, 'Transcribe'),
-    h('p', { class: 'muted small' }, 'Play a bass line into the mic (or open a recording) and get it back as tab – with key detection and suggestions. Works best with one clean note at a time.'),
+    h('p', { class: 'muted small' }, 'Play a line into the mic (or open a recording) and get it back as tab – with key detection and suggestions. Works best with one clean note at a time.'),
     h('div', { class: 'opt' }, h('label', {}, 'Tempo (BPM)'), h('div', { class: 'row' }, bpmInput, h('button', { class: 'btn small', onclick: autoTempo, title: 'Estimate tempo from the notes' }, 'Auto'))),
     h('div', { class: 'opt' }, h('label', {}, 'Grid'), segmented([{ value: 0.5, label: '8ths' }, { value: 0.25, label: '16ths' }], state.grid, (v) => { state.grid = Number(v); requantize(); })),
     h('div', { class: 'opt' }, h('label', {}, 'Record length'), segmented([{ value: 2, label: '2 bars' }, { value: 4, label: '4' }, { value: 8, label: '8' }, { value: 16, label: '16' }], state.bars, (v) => { state.bars = Number(v); })),
@@ -43,7 +44,7 @@ export function initTranscribe(root) {
 
   root.append(h('div', { class: 'practice-layout' }, side, h('div', { class: 'main' }, head, player.el, edit, h('div', { class: 'check-row' }, h('div', { class: 'card' }, h('h3', {}, 'How to get a clean transcription'), h('ul', { class: 'small' },
     h('li', {}, 'Play a little louder than usual and mute the other strings.'),
-    h('li', {}, 'Use headphones if the metronome is on, so the mic hears only your bass.'),
+    h('li', {}, 'Use headphones if the metronome is on, so the mic hears only your instrument.'),
     h('li', {}, 'Pick the grid that matches your line: 8ths for simple grooves, 16ths for busier ones.'),
     h('li', {}, 'Wrong rhythm? Adjust tempo/grid or nudge the timing with ◀ ▶ below the tab – no need to re-record.'))), mp.el), below)));
 
@@ -111,11 +112,11 @@ export function initTranscribe(root) {
       }
       status.textContent = 'Analysing… (runs locally)';
       await new Promise((r) => setTimeout(r, 30));
-      state.frames = analyzeBuffer(mono, audio.sampleRate);
+      state.frames = analyzeBuffer(mono, audio.sampleRate, INSTRUMENTS[instrumentOf(settings.tuning)].pitch);
       state.segments = segmentNotes(state.frames);
       state.source = `file: ${file.name}`;
       state.title = file.name.replace(/\.[^.]+$/, '');
-      if (!state.segments.length) { status.textContent = 'No clear bass notes found in that file.'; return; }
+      if (!state.segments.length) { status.textContent = 'No clear notes found in that file.'; return; }
       state.startTime = state.segments[0].start;
       state.bpm = estimateTempo(state.segments);
       bpmInput.value = state.bpm;

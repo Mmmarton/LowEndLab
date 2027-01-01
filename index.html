@@ -3,14 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Low End Lab – bass practice</title>
+  <title>Low End Lab – bass &amp; guitar practice</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎸</text></svg>">
   <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
   <header class="topbar">
     <div class="brand">🎸 <b>Low End</b> Lab</div>
+    <div id="instrument-switch" title="Instrument"></div>
     <nav id="nav">
+      <a href="#learn" data-page="learn">Learn</a>
       <a href="#practice" data-page="practice">Practice</a>
       <a href="#progressions" data-page="progressions">Progressions</a>
       <a href="#check" data-page="check">Play &amp; Check</a>
@@ -18,9 +20,11 @@
       <a href="#library" data-page="library">Library</a>
     </nav>
     <span id="stats" class="stats" title="Time spent playing along today · days in a row with at least a minute"></span>
+    <button id="profile-btn" class="icon-btn profile-btn" title="Profiles"></button>
     <button id="settings-btn" class="icon-btn" title="Settings">⚙</button>
   </header>
   <main id="pages">
+    <section class="page" id="page-learn"></section>
     <section class="page" id="page-practice"></section>
     <section class="page" id="page-progressions"></section>
     <section class="page" id="page-check"></section>

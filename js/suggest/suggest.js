@@ -4,12 +4,15 @@
 import * as T from './transforms.js';
 import { PROGRESSIONS, TRANSITIONS, buildPlan } from '../gen/progressions.js';
 import { makeKey, mod12 } from '../core/theory.js';
+import { isPolyphonic } from '../core/lick.js';
 
 /**
  * Variation suggestions: [{ id, label, why, make() → lick|null }]
  * Only variations that actually produce something are returned.
  */
 export function variationSuggestions(lick) {
+  // chord licks: the note-by-note transforms would break the shapes
+  if (isPolyphonic(lick)) return [{ id: 'swing', label: lick.swing ? 'Straighten it' : 'Swing it', why: lick.swing ? 'Even 8ths: rock/pop feel.' : 'Long-short 8ths: blues/shuffle feel.', make: () => T.toggleSwing(lick) }];
   const has16ths = lick.notes.some((n) => Math.abs(n.t * 2 - Math.round(n.t * 2)) > 1e-6);
   const isLine = !['progressions', 'grooves'].includes(lick.topic);
   const cands = [
@@ -42,8 +45,8 @@ export function variationSuggestions(lick) {
 export function progressionSuggestions(lick, max = 4) {
   const key = lick.key;
   const mode = key.family === 'minor' ? 'minor' : 'major';
-  const prefer = { dorian: ['dorianVamp'], mixolydian: ['mixoRock', 'blues'], blues: ['blues', 'minorGroove'], minorPentatonic: ['minorPop', 'minorGroove'] }[key.scale] || [];
-  const ids = [...new Set([...prefer, ...Object.keys(PROGRESSIONS).filter((id) => PROGRESSIONS[id].mode === mode && id !== 'blues')])];
+  const prefer = { dorian: ['dorianVamp'], mixolydian: ['mixoRock', 'blues'], blues: ['blues', 'minorBlues'], minorPentatonic: ['minorPop', 'minorGroove'], phrygian: ['phrygianVamp'], phrygianDominant: ['phrygianVamp', 'andalusian'], harmonicMinor: ['andalusian', 'minorJazz'], lydian: ['lydianVamp'], melodicMinor: ['minorJazz'], majorBlues: ['blues'] }[key.scale] || [];
+  const ids = [...new Set([...prefer, ...Object.keys(PROGRESSIONS).filter((id) => PROGRESSIONS[id].mode === mode && !/blues/i.test(id))])];
   const current = lick.meta?.plan?.progression;
   if (current && ids.includes(current)) ids.splice(ids.indexOf(current), 1);
   return ids.slice(0, max).map((id) => {

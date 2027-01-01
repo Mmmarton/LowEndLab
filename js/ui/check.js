@@ -6,7 +6,7 @@ import { micPanel } from './micpanel.js';
 import { mic } from '../analysis/mic.js';
 import { scoreTake, feedback, stars } from '../analysis/scoring.js';
 import { engine } from '../audio/engine.js';
-import { settings, saveSettings } from '../store/settings.js';
+import { settings, saveSettings, onSettings } from '../store/settings.js';
 import { listLibrary, recordScore, isSaved, addToLibrary } from '../store/library.js';
 import { totalBeats, createLick } from '../core/lick.js';
 import { lickHeader } from './lickview.js';
@@ -18,13 +18,15 @@ export function initCheck(root) {
   const state = { lick: null, frames: [], takes: [], unsub: null, loopsDone: new Set() };
   const player = new Player({
     trainer: false,
+    pausable: false, // a scored take runs from the top
+    seekable: false,
     onStart: startTake,
     onStop: stopTake,
     onTick: liveMarks,
     onLoop: (k) => finishLoop(k - 1),
   });
   player.loop = false;
-  player.opts.forceSoundOff = true; // the guide bass would leak into the mic unless you wear headphones
+  player.opts.forceSoundOff = true; // the guide sound would leak into the mic unless you wear headphones
   player._syncToggles();
 
   const mp = micPanel({ title: '🎤 Mic & tuner' });
@@ -37,12 +39,12 @@ export function initCheck(root) {
 
   const side = h('aside', { class: 'sidebar check-side' },
     h('h3', { class: 'side-title' }, 'Play & check'),
-    h('p', { class: 'muted small' }, 'Pick a lick, enable the mic and hit Play. Each note turns green (on time), yellow (right note, off time) or red (missed). Headphones help when the guide bass sound is on.'),
+    h('p', { class: 'muted small' }, 'Pick a lick, enable the mic and hit Play. Each note turns green (on time), yellow (right note, off time) or red (missed). Headphones help when the guide sound is on.'),
     h('div', { class: 'opt' }, h('label', {}, 'Lick'), libSelect,
       h('div', { class: 'row' },
         h('button', { class: 'btn small', onclick: () => load(generate('groove-licks', { difficulty: 'beginner', tuning: settings.tuning })) }, '🎲 Random lick'),
         h('button', { class: 'btn small', onclick: () => load(generate('scale-runs', { difficulty: 'beginner', tuning: settings.tuning })) }, '🪜 Random scale'))),
-    h('div', { class: 'opt' }, h('label', {}, 'Guide bass sound'), segmented([{ value: 'off', label: 'Off' }, { value: 'on', label: 'On (headphones!)' }], 'off', (v) => { player.opts.forceSoundOff = v === 'off'; })),
+    h('div', { class: 'opt' }, h('label', {}, 'Guide sound'), segmented([{ value: 'off', label: 'Off' }, { value: 'on', label: 'On (headphones!)' }], 'off', (v) => { player.opts.forceSoundOff = v === 'off'; })),
     h('div', { class: 'opt' }, h('label', {}, 'Takes'), segmented([{ value: 'once', label: 'Single take' }, { value: 'loop', label: 'Keep looping' }], 'once', (v) => { player.loop = v === 'loop'; player._syncToggles(); })),
     h('div', { class: 'opt' }, h('label', {}, 'Latency compensation (ms)'),
       h('div', { class: 'row' }, latencyInput, h('button', { class: 'btn small', onclick: calibrate, title: 'Play 8 clicks and pluck along' }, '⏱ Calibrate'))),
@@ -186,6 +188,7 @@ export function initCheck(root) {
   }
 
   on('check-lick', (lick) => load(lick));
+  onSettings((s, patch) => { if ('tuning' in patch && state.lick?.tuning !== s.tuning) load(generate('groove-licks', { difficulty: 'beginner', tuning: s.tuning, bars: '1' })); });
 
   load(generate('groove-licks', { difficulty: 'beginner', tuning: settings.tuning, bars: '1' }));
   return {

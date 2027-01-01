@@ -6,7 +6,7 @@
 // patterns below and they appear in the UI.
 
 import { makeKey, makeChord, diatonicChord, mod12, TUNINGS } from '../core/theory.js';
-import { createLick } from '../core/lick.js';
+import { createLick, levelName, levelRank, isEasy } from '../core/lick.js';
 import { fingerMidis } from '../core/fingering.js';
 import { registerGenerator, DIFFICULTY_OPTION, KEY_OPTION } from './registry.js';
 import { pickTonic, pickBpm } from './common.js';
@@ -24,6 +24,16 @@ export const PROGRESSIONS = {
   jazz: { name: 'Jazz ii–V–I', mode: 'major', chords: [[1, 'min7'], [4, 'dom7'], [0, 'maj7'], [0, 'maj7']] },
   dorianVamp: { name: 'Dorian vamp (i7–IV7)', mode: 'minor', chords: [[0, 'min7'], [0, 'min7'], { semi: 5, q: 'dom7', roman: 'IV7' }, { semi: 5, q: 'dom7', roman: 'IV7' }] },
   mixoRock: { name: 'Mixolydian rock (I–♭VII–IV–I)', mode: 'major', chords: [[0], { semi: 10, q: 'maj', roman: '♭VII' }, [3], [0]] },
+  circle: { name: 'Circle (vi–ii–V–I)', mode: 'major', chords: [[5, 'min7'], [1, 'min7'], [4, 'dom7'], [0, 'maj7']] },
+  royalRoad: { name: 'Royal road (IV–V–iii–vi)', mode: 'major', chords: [[3, 'maj7'], [4, 'dom7'], [2, 'min7'], [5, 'min7']] },
+  canon: { name: 'Canon (I–V–vi–iii–IV–I–IV–V)', mode: 'major', chords: [[0], [4], [5], [2], [3], [0], [3], [4]] },
+  phrygianVamp: { name: 'Phrygian vamp (i–♭II)', mode: 'minor', chords: [[0], [0], { semi: 1, q: 'maj', roman: '♭II' }, [0]] },
+  lydianVamp: { name: 'Lydian float (I–II)', mode: 'major', chords: [[0, 'maj7'], [0, 'maj7'], { semi: 2, q: 'dom7', roman: 'II7' }, { semi: 2, q: 'dom7', roman: 'II7' }] },
+  minorJazz: { name: 'Minor ii–V–i', mode: 'minor', chords: [[1, 'hdim'], [4, 'dom7'], [0, 'min7'], [0, 'min7']] },
+  minorBlues: {
+    name: 'Minor 12-bar blues', mode: 'minor',
+    chords: [[0, 'min7'], [0, 'min7'], [0, 'min7'], [0, 'min7'], [3, 'min7'], [3, 'min7'], [0, 'min7'], [0, 'min7'], [5, 'dom7'], [4, 'dom7'], [0, 'min7'], [4, 'dom7']],
+  },
   blues: {
     name: '12-bar blues', mode: 'major',
     chords: [[0, 'dom7'], [0, 'dom7'], [0, 'dom7'], [0, 'dom7'], [3, 'dom7'], [3, 'dom7'], [0, 'dom7'], [0, 'dom7'], [4, 'dom7'], [3, 'dom7'], [0, 'dom7'], [4, 'dom7']],
@@ -108,31 +118,37 @@ export const TRANSITIONS = {
 };
 
 // ---------------------------------------------------------------- bass patterns
-// [t, d, tone] per bar; tones: R 3 5 6 b7 8 app (chromatic approach to next root) and lo5 (fifth below)
+// [t, d, tone] per bar; tones: R 3 5 6 b7 8 10 (3rd an octave up) app (chromatic approach to next root) and lo5 (fifth below)
 export const PATTERNS = {
-  roots: { name: 'Roots (quarters)', level: 'beginner', notes: [[0, 1, 'R'], [1, 1, 'R'], [2, 1, 'R'], [3, 1, 'R']] },
-  halves: { name: 'Root–fifth (halves)', level: 'beginner', notes: [[0, 2, 'R'], [2, 2, '5']] },
+  roots: { name: 'Roots (quarters)', level: 'entry', notes: [[0, 1, 'R'], [1, 1, 'R'], [2, 1, 'R'], [3, 1, 'R']] },
+  halves: { name: 'Root–fifth (halves)', level: 'entry', notes: [[0, 2, 'R'], [2, 2, '5']] },
   rootFifth: { name: 'Root–fifth', level: 'beginner', notes: [[0, 1, 'R'], [1, 1, '5'], [2, 1, 'R'], [3, 1, '5']] },
-  drive: { name: 'Eighth-note drive', level: 'beginner', notes: [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5].map((t) => [t, 0.5, 'R']) },
+  boomChick: { name: 'Country boom-chick (1–5 below)', level: 'beginner', notes: [[0, 1, 'R'], [1, 1, 'lo5'], [2, 1, 'R'], [3, 1, 'lo5']] },
+  drive: { name: 'Eighth-note drive', level: 'intermediate', notes: [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5].map((t) => [t, 0.5, 'R']) },
   rootFifthOctave: { name: 'Root–fifth–octave', level: 'intermediate', notes: [[0, 1, 'R'], [1, 1, '5'], [2, 1, '8'], [3, 1, '5']] },
   arpeggio: { name: 'Arpeggio (1–3–5–3)', level: 'intermediate', notes: [[0, 1, 'R'], [1, 1, '3'], [2, 1, '5'], [3, 1, '3']] },
   approach: { name: 'Root–fifth + approach', level: 'intermediate', notes: [[0, 1, 'R'], [1, 1, '5'], [2, 1, '8'], [3, 1, 'app']] },
-  walking: { name: 'Walking (1–3–5–approach)', level: 'intermediate', notes: [[0, 1, 'R'], [1, 1, '3'], [2, 1, '5'], [3, 1, 'app']] },
-  motown: { name: 'Motown bounce', level: 'intermediate', notes: [[0, 1.5, 'R'], [1.5, 0.5, '5'], [2, 1, '8'], [3, 0.5, '5'], [3.5, 0.5, 'app']] },
-  boogie: { name: 'Boogie (1–3–5–6–♭7–6–5–3)', level: 'intermediate', notes: [[0, 0.5, 'R'], [0.5, 0.5, '3'], [1, 0.5, '5'], [1.5, 0.5, '6'], [2, 0.5, 'b7'], [2.5, 0.5, '6'], [3, 0.5, '5'], [3.5, 0.5, '3']] },
+  tumbao: { name: 'Latin tumbao', level: 'intermediate', notes: [[0, 1.5, 'R'], [1.5, 1.5, '5'], [3, 1, '8']] },
+  octaves: { name: 'Disco octaves', level: 'intermediate', notes: [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5].map((t, i) => [t, 0.5, i % 2 ? '8' : 'R']) },
+  arpEighths: { name: 'Arpeggio 8ths (1–3–5–8–10–8–5–3)', level: 'advanced', notes: ['R', '3', '5', '8', '10', '8', '5', '3'].map((tone, i) => [i * 0.5, 0.5, tone]) },
+  walking: { name: 'Walking (1–3–5–approach)', level: 'advanced', notes: [[0, 1, 'R'], [1, 1, '3'], [2, 1, '5'], [3, 1, 'app']] },
+  motown: { name: 'Motown bounce', level: 'advanced', notes: [[0, 1.5, 'R'], [1.5, 0.5, '5'], [2, 1, '8'], [3, 0.5, '5'], [3.5, 0.5, 'app']] },
+  boogie: { name: 'Boogie (1–3–5–6–♭7–6–5–3)', level: 'advanced', notes: [[0, 0.5, 'R'], [0.5, 0.5, '3'], [1, 0.5, '5'], [1.5, 0.5, '6'], [2, 0.5, 'b7'], [2.5, 0.5, '6'], [3, 0.5, '5'], [3.5, 0.5, '3']] },
+  funk16: { name: '16th funk (with ghost feel)', level: 'advanced', notes: [[0, 0.75, 'R'], [0.75, 0.25, 'R'], [1.5, 0.5, '8'], [2, 0.5, 'b7'], [2.5, 0.25, '5'], [3, 0.5, 'R'], [3.5, 0.5, 'app']] },
 };
 
-const isMinorQ = (q) => q === 'min' || q === 'min7' || q === 'dim';
+const isMinorQ = (q) => q === 'min' || q === 'min7' || q === 'dim' || q === 'hdim';
 
 function toneInterval(tone, chord) {
   const q = chord.quality;
   switch (tone) {
     case 'R': return 0;
     case '3': return isMinorQ(q) ? 3 : 4;
-    case '5': return q === 'dim' ? 6 : 7;
+    case '5': return q === 'dim' || q === 'hdim' ? 6 : 7;
     case '6': return 9;
-    case 'b7': return q === 'maj7' ? 11 : q === 'dom7' || q === 'min7' ? 10 : 12;
+    case 'b7': return q === 'maj7' ? 11 : q === 'dom7' || q === 'min7' || q === 'hdim' ? 10 : 12;
     case '8': return 12;
+    case '10': return 12 + (isMinorQ(q) ? 3 : 4);
     case 'lo5': return -5;
     default: return 0;
   }
@@ -169,13 +185,15 @@ export function buildPlan({ progression, transition, tonic }) {
 export function bassLine(plan, patternId, tuning, difficulty) {
   const pat = PATTERNS[patternId];
   const lowest = tuning.strings[0];
+  // guitar lines sit a fourth higher (A-string roots), so chord tones above them sing
+  const base = lowest + (tuning.instrument === 'guitar' ? 5 : 0);
   const rootMidis = [];
-  let prev = lowest + 5; // around the 5th fret of the lowest string
+  let prev = base + 5; // around the 5th fret of the lowest string
   for (const bar of plan.bars) {
     let best = null;
-    for (let m = lowest; m <= lowest + 16; m++) {
+    for (let m = base; m <= base + 16; m++) {
       if (mod12(m) !== bar.chord.root) continue;
-      const cost = Math.abs(m - prev) + (m - lowest > 12 ? 3 : 0);
+      const cost = Math.abs(m - prev) + (m - base > 12 ? 3 : 0);
       if (best == null || cost < best.cost) best = { m, cost };
     }
     rootMidis.push(best.m);
@@ -196,28 +214,33 @@ export function bassLine(plan, patternId, tuning, difficulty) {
     }
   });
   const home = rootMidis[0] - lowest;
-  const frets = fingerMidis(events.map((e) => e.midi), tuning, { maxFret: difficulty === 'beginner' ? 10 : 14, anchorFret: Math.max(1, Math.min(9, home)) });
+  const frets = fingerMidis(events.map((e) => e.midi), tuning, { maxFret: { entry: 7, beginner: 9, intermediate: 12 }[difficulty] ?? 14, anchorFret: Math.max(1, Math.min(9, home)) });
   return events.map((e, i) => ({ t: e.t, d: e.d, ...frets[i], tech: null }));
 }
 
 const LEVEL = {
-  beginner: { tonics: [0, 7, 2, 9, 4, 5], bpm: [70, 92] },
-  intermediate: { tonics: [0, 7, 2, 9, 4, 5, 10, 3], bpm: [84, 112] },
+  entry: { tonics: [4, 9, 2, 7], bpm: [52, 66] },
+  beginner: { tonics: [0, 7, 2, 9, 4, 5], bpm: [64, 84] },
+  intermediate: { tonics: [0, 7, 2, 9, 4, 5, 10], bpm: [80, 104] },
+  advanced: { tonics: [0, 7, 2, 9, 4, 5, 10, 3], bpm: [96, 124] },
 };
 
+/** Patterns up to the level; the exact level first. */
 export function patternChoices(difficulty) {
-  return Object.entries(PATTERNS).filter(([, p]) => difficulty === 'intermediate' || p.level === 'beginner');
+  const r = levelRank(difficulty);
+  return Object.entries(PATTERNS).filter(([, p]) => levelRank(p.level) <= r);
 }
 
 /** Shared lick builder for both generators. */
 export function progressionLick(opts, rng, { transition = null, progression = null }) {
   const difficulty = opts.difficulty;
-  const lv = LEVEL[difficulty];
+  const lv = LEVEL[difficulty] || LEVEL.intermediate;
   const tuning = TUNINGS[opts.tuning] || TUNINGS.bass4;
   let patternId = opts.pattern && opts.pattern !== 'random' && PATTERNS[opts.pattern] ? opts.pattern : null;
   if (!patternId) {
-    const pool = patternChoices(difficulty).map(([id]) => id).filter((id) => id !== 'boogie' || progression === 'blues');
-    patternId = progression === 'blues' && difficulty === 'intermediate' && rng.chance(0.6) ? 'boogie' : rng.pick(pool);
+    const pool = patternChoices(difficulty).filter(([id]) => id !== 'boogie' || progression === 'blues')
+      .map(([id, p]) => [id, p.level === difficulty ? 3 : 1]);
+    patternId = progression === 'blues' && difficulty === 'advanced' && rng.chance(0.6) ? 'boogie' : rng.weighted(pool);
   }
   const tonic = pickTonic(rng, opts.key, lv.tonics);
   const plan = buildPlan({ progression, transition, tonic });
@@ -233,13 +256,13 @@ export function progressionLick(opts, rng, { transition = null, progression = nu
     { label: transition ? 'Transition' : 'Progression', value: plan.name },
     { label: 'Chords', value: plan.bars.map((b) => b.chord.name).join(' – ') },
     { label: 'Bass pattern', value: PATTERNS[patternId].name },
-    { label: 'Level', value: difficulty === 'intermediate' ? 'Intermediate' : 'Beginner' },
+    { label: 'Level', value: levelName(difficulty) },
   ];
   const tips = [];
   if (plan.explain) tips.push(plan.explain);
   if (patternId === 'approach' || patternId === 'walking' || patternId === 'motown') tips.push('The last note of each bar is an approach note: a half step away from the next root. It makes the chord change feel inevitable.');
   tips.push('Read ahead: glance at the next chord name above the tab while you play the current bar.');
-  if (difficulty === 'beginner') tips.push('Say the chord names out loud as they go by – you are learning the song form, not just notes.');
+  if (isEasy(difficulty)) tips.push('Say the chord names out loud as they go by – you are learning the song form, not just notes.');
   return createLick({
     title: transition ? `${plan.keys[0].tonicName} → ${plan.keys[plan.keys.length - 1].tonicName}: ${plan.name.toLowerCase()}` : `${plan.name.split(' (')[0]} in ${plan.keys[0].name}`,
     topic: transition ? 'progressions' : 'grooves',
@@ -260,7 +283,7 @@ export function progressionLick(opts, rng, { transition = null, progression = nu
 const patternOption = {
   id: 'pattern',
   label: 'Bass pattern',
-  choices: [{ value: 'random', label: '🎲 Random (fits level)' }, ...Object.entries(PATTERNS).map(([value, p]) => ({ value, label: `${p.name}${p.level === 'intermediate' ? ' ★' : ''}` }))],
+  choices: [{ value: 'random', label: '🎲 Random (fits level)' }, ...Object.entries(PATTERNS).map(([value, p]) => ({ value, label: `${p.name}${' ★'.repeat(levelRank(p.level))}` }))],
   default: 'random',
 };
 
@@ -276,7 +299,7 @@ registerGenerator({
     KEY_OPTION,
   ],
   generate(opts, rng) {
-    const progression = opts.progression && opts.progression !== 'random' ? opts.progression : rng.pick(Object.keys(PROGRESSIONS).filter((p) => p !== 'blues' || rng.chance(0.5)));
+    const progression = opts.progression && opts.progression !== 'random' ? opts.progression : rng.pick(Object.keys(PROGRESSIONS).filter((p) => !/blues/i.test(p) || rng.chance(0.5)));
     return progressionLick(opts, rng, { progression });
   },
 });

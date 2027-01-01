@@ -77,5 +77,5 @@ export function micPanel({ title = '🎤 Microphone', onFrame = null } = {}) {
   }
   btn.addEventListener('click', enable);
   if (mic.active) enable();
-  return { el, enable, get enabled() { return mic.active; } };
+  return { el, enable, destroy: () => unsub?.(), get enabled() { return mic.active; } };
 }

@@ -3,33 +3,42 @@
 // tension note), bar 2 repeats part of it and answers by landing on the root.
 
 import { makeKey, TUNINGS } from '../core/theory.js';
-import { createLick } from '../core/lick.js';
+import { createLick, isEasy } from '../core/lick.js';
 import { STYLES, STYLE_IDS } from './styles.js';
 import { registerGenerator, DIFFICULTY_OPTION, KEY_OPTION, BARS_OPTION } from './registry.js';
-import { choosePosition, lowestRootIndex, buildBarPattern, parsePattern, choosePitches, eventsToNotes, applyTechniques } from './phrase.js';
-import { pickTonic, pickBpm, titleFrom, baseInfo } from './common.js';
+import { choosePosition, startRootIndex, buildBarPattern, parsePattern, choosePitches, eventsToNotes, applyTechniques } from './phrase.js';
+import { pickTonic, pickBpm, titleFrom, baseInfo, byLevel } from './common.js';
 
 function phraseCtx(style, key, box, startIdx, difficulty) {
   const startMidi = box[startIdx].midi;
-  const span = difficulty === 'beginner' ? 15 : 19;
+  const span = byLevel(difficulty, { entry: 7, beginner: 12, intermediate: 15, advanced: 19 });
   let maxIdx = box.length - 1;
   while (maxIdx > 0 && box[maxIdx].midi > startMidi + span) maxIdx--;
-  return { box, key, motion: style.motion, octave: style.tech.octave, maxIdx };
+  // beginners stay close to the start note: little or no reaching below it
+  const minIdx = difficulty === 'entry' ? startIdx : difficulty === 'beginner' ? Math.max(0, startIdx - 1) : 0;
+  const motion = difficulty === 'entry' ? { 0: 3, 1: 6, 2: 1 } : style.motion;
+  return { box, key, motion, octave: isEasy(difficulty) ? 0 : style.tech.octave, maxIdx, minIdx };
+}
+
+/** Entry level: the style's beginner settings, slowed down, quarters and halves only, no techniques. */
+function entryLevel(style) {
+  const b = style.beginner;
+  return { ...b, scales: b.scales.slice(0, 1), bpm: [Math.max(50, b.bpm[0] - 16), Math.max(60, b.bpm[0] - 4)], cells: { 'x---': 5, 'x-------': 2, 'x-x-': 1 }, first: null, tech: 0 };
 }
 
 export function generateGrooveLick(opts, rng) {
   const styleId = opts.style === 'random' || !STYLES[opts.style] ? rng.pick(STYLE_IDS) : opts.style;
   const style = STYLES[styleId];
   const difficulty = opts.difficulty;
-  const sd = style[difficulty];
+  const sd = difficulty === 'entry' ? entryLevel(style) : style[difficulty] || style.intermediate;
   const tuning = TUNINGS[opts.tuning] || TUNINGS.bass4;
   const key = makeKey(pickTonic(rng, opts.key, sd.tonics), rng.pick(sd.scales));
   const position = choosePosition(rng, tuning, key, difficulty);
   const box = position.box;
-  const start = lowestRootIndex(box, key);
+  const start = startRootIndex(rng, box, key, tuning);
   const ctx = phraseCtx(style, key, box, start, difficulty);
   const bars = Number(opts.bars) || 2;
-  const barPattern = () => buildBarPattern(rng, sd.cells, { first: sd.first, minNotes: difficulty === 'beginner' ? 3 : 4 });
+  const barPattern = () => buildBarPattern(rng, sd.cells, { first: sd.first, minNotes: isEasy(difficulty) ? 3 : 4, maxNotes: byLevel(difficulty, { entry: 4, beginner: 6, intermediate: 9, advanced: 16 }) });
 
   // Phrase A – the "call"
   const evA = parsePattern(barPattern());
@@ -61,7 +70,7 @@ export function generateGrooveLick(opts, rng) {
   phrases.forEach((p, bar) => {
     notes = notes.concat(eventsToNotes(p.ev, p.idx, box, bar * 4));
   });
-  applyTechniques(rng, notes, style.tech, tuning, difficulty === 'beginner' ? 0.35 : 1);
+  applyTechniques(rng, notes, style.tech, tuning, sd.tech ?? 1, key);
 
   return createLick({
     title: titleFrom(rng, style.words),
@@ -75,7 +84,7 @@ export function generateGrooveLick(opts, rng) {
     bars: phrases.length,
     notes,
     info: baseInfo({ key, position, difficulty, swing: style.swing, notes, extra: [{ label: 'Style', value: style.name }] }),
-    tips: style.tips.concat(phrases.length > 1 ? ['Listen for the question-and-answer: the first bar leaves you hanging, the last one lands home on the root.'] : []),
+    tips: (tuning.instrument === 'guitar' ? style.guitarTips || style.tips : style.tips).concat(phrases.length > 1 ? ['Listen for the question-and-answer: the first bar leaves you hanging, the last one lands home on the root.'] : []),
     meta: { box, position: { name: position.name, lo: position.lo, hi: position.hi } },
   });
 }

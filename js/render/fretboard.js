@@ -7,6 +7,10 @@ import { THEMES } from './tab.js';
 
 const INLAYS = [3, 5, 7, 9, 15, 17];
 
+/**
+ * active / next: note index or array of indices (chords light up together).
+ * labels: 'degree' | 'name' | 'finger' (which finger to use – for newcomers).
+ */
 export function drawFretboard(ctx, width, height, { lick, active = -1, next = -1, theme = THEMES.dark, labels = 'degree', highlightMidi = null }) {
   ctx.fillStyle = theme.bg;
   ctx.fillRect(0, 0, width, height);
@@ -59,7 +63,11 @@ export function drawFretboard(ctx, width, height, { lick, active = -1, next = -1
     ctx.textBaseline = 'alphabetic';
   }
 
-  const label = (n) => (labels === 'name' ? noteName(n.midi, lick.key.flats, false) : degreeLabel(mod12(n.midi), lick.key.tonic));
+  const handLo = Math.max(1, Math.min(...lick.notes.filter((n) => n.fret > 0).map((n) => n.fret).concat([99])));
+  const label = (n) => {
+    if (labels === 'finger') return n.fret === 0 ? 'o' : String(Math.max(1, Math.min(4, n.fret - handLo + 1)));
+    return labels === 'name' ? noteName(n.midi, lick.key.flats, false) : degreeLabel(mod12(n.midi), lick.key.tonic);
+  };
   const dot = (n, r, fill, stroke, text, textColor) => {
     const x = xOf(n.fret), y = yOf(n.string);
     ctx.beginPath();
@@ -98,8 +106,13 @@ export function drawFretboard(ctx, width, height, { lick, active = -1, next = -1
       if (f >= 0 && f <= frets) dot({ string: s, fret: f, midi: Math.round(highlightMidi) }, 11, theme.late, null, label({ midi: Math.round(highlightMidi) }), theme.activeText);
     }
   }
-  const nn = lick.notes[next];
-  if (nn && next !== active && nn.tech !== 'x') dot(nn, 12, null, theme.next, null);
-  const an = lick.notes[active];
-  if (an) dot(an, 13, an.tech === 'x' ? theme.ghost : theme.active, null, an.tech === 'x' ? 'x' : label(an), theme.activeText);
+  const act = [].concat(active).filter((i) => i >= 0);
+  for (const i of [].concat(next)) {
+    const nn = lick.notes[i];
+    if (nn && !act.includes(i) && nn.tech !== 'x') dot(nn, 12, null, theme.next, null);
+  }
+  for (const i of act) {
+    const an = lick.notes[i];
+    if (an) dot(an, 13, an.tech === 'x' ? theme.ghost : theme.active, null, an.tech === 'x' ? 'x' : label(an), theme.activeText);
+  }
 }

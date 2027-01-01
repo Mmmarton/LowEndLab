@@ -1,17 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generate, listGenerators } from '../js/gen/index.js';
-import { validateLick } from '../js/core/lick.js';
+import { validateLick, LEVELS, isPolyphonic } from '../js/core/lick.js';
 import { variationSuggestions, progressionSuggestions, keyMoveSuggestions, practiceHints } from '../js/suggest/suggest.js';
 import * as T from '../js/suggest/transforms.js';
 
 test('all variations of all generator outputs stay valid', () => {
   for (const g of listGenerators()) {
-    for (let seed = 1; seed <= 25; seed++) {
-      for (const difficulty of ['beginner', 'intermediate']) {
-        const lick = generate(g.id, { seed, difficulty });
+    for (let seed = 1; seed <= 20; seed++) {
+      for (const difficulty of LEVELS) {
+        const lick = generate(g.id, { seed, difficulty, tuning: g.instruments?.includes('guitar') ? 'guitar6' : seed % 2 ? 'bass4' : 'guitar6' });
         const vars = variationSuggestions(lick);
-        assert.ok(vars.length >= 3, `${g.id} seed ${seed}: only ${vars.length} variations`);
+        assert.ok(vars.length >= (isPolyphonic(lick) ? 1 : 3), `${g.id} seed ${seed}: only ${vars.length} variations`);
         for (const v of vars) {
           const out = v.make();
           assert.deepEqual(validateLick(out), [], `${g.id} seed ${seed} ${v.id}: ${validateLick(out).join('; ')}`);

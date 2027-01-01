@@ -11,7 +11,7 @@ export default async function (t) {
   await t.wait(200);
   t.click('#page-progressions .play');
   await t.wait(2500);
-  t.check('progression plays', t.$('#page-progressions .play').textContent.includes('Stop'));
+  t.check('progression plays', t.$('#page-progressions .play').textContent.includes('Pause'));
   t.click('#page-progressions .play');
   t.nav('practice');
   await t.wait(200);

@@ -53,16 +53,47 @@ export const SEQUENCES = {
       return s.concat(lo);
     },
   },
+  ladder: {
+    name: 'Up 2, back 1',
+    build(lo, hi) {
+      const s = [lo];
+      for (let i = lo; i + 2 <= hi; i++) s.push(i + 2, i + 1);
+      s.push(hi);
+      for (let i = hi; i - 2 >= lo; i--) s.push(i - 2, i - 1);
+      return s.concat(lo);
+    },
+  },
+  triads: {
+    name: 'Triads (1-3-5)',
+    build(lo, hi) {
+      const s = [];
+      for (let i = lo; i <= hi - 4; i++) s.push(i, i + 2, i + 4);
+      for (let i = hi; i >= lo + 4; i--) s.push(i, i - 2, i - 4);
+      return s.concat(lo);
+    },
+  },
+  fourths: {
+    name: 'In fourths',
+    build(lo, hi) {
+      const s = [];
+      for (let i = lo; i <= hi - 3; i++) s.push(i, i + 3);
+      for (let i = hi; i >= lo + 3; i--) s.push(i, i - 3);
+      return s.concat(lo);
+    },
+  },
 };
 
+const PENTA = ['minorPentatonic', 'majorPentatonic'];
 const LEVEL = {
-  beginner: { scales: ['minorPentatonic', 'majorPentatonic', 'major', 'minor'], seqs: ['straight', 'pedal', 'thirds'], tonics: [4, 9, 2, 7, 0, 5], bpm: [64, 84] },
-  intermediate: { scales: ['minorPentatonic', 'majorPentatonic', 'major', 'minor', 'dorian', 'mixolydian', 'blues'], seqs: ['straight', 'threes', 'thirds', 'fours', 'pedal'], tonics: [4, 9, 2, 7, 0, 5, 10, 11, 3], bpm: [76, 100] },
+  entry: { scales: PENTA, seqs: ['straight'], tonics: [4, 9, 2, 7], bpm: [56, 72], notesAbove: 0, step: 1 },
+  beginner: { scales: [...PENTA, 'major', 'minor'], seqs: ['straight', 'pedal'], tonics: [4, 9, 2, 7, 0, 5], bpm: [60, 80], notesAbove: 0 },
+  intermediate: { scales: [...PENTA, 'major', 'minor', 'dorian', 'mixolydian', 'blues', 'majorBlues'], seqs: ['straight', 'thirds', 'pedal', 'ladder', 'triads'], tonics: [4, 9, 2, 7, 0, 5, 10], bpm: [72, 96], notesAbove: 3 },
+  advanced: { scales: Object.keys(SCALES), seqs: ['threes', 'fours', 'fourths', 'triads', 'thirds', 'ladder'], tonics: [4, 9, 2, 7, 0, 5, 10, 11, 3, 8], bpm: [80, 104], notesAbove: 99 },
 };
 
 export function generateScaleRun(opts, rng) {
   const difficulty = opts.difficulty;
-  const lv = LEVEL[difficulty];
+  const lv = LEVEL[difficulty] || LEVEL.intermediate;
   const tuning = TUNINGS[opts.tuning] || TUNINGS.bass4;
   const scaleId = opts.scale && opts.scale !== 'random' ? opts.scale : rng.pick(lv.scales);
   const seqId = opts.pattern && opts.pattern !== 'random' ? opts.pattern : rng.pick(lv.seqs);
@@ -71,11 +102,14 @@ export function generateScaleRun(opts, rng) {
   const box = position.box;
   const lo = lowestRootIndex(box, key);
   const octave = box.findIndex((n) => n.midi === box[lo].midi + 12);
-  const hi = difficulty === 'beginner' && octave > 0 ? octave : box.length - 1;
+  // beginners: one octave; intermediate: a few notes past it; advanced: up to two octaves
+  const twoOct = box.findIndex((n) => n.midi >= box[lo].midi + 24);
+  const top = twoOct > 0 ? twoOct : box.length - 1;
+  const hi = octave > 0 ? Math.min(top, octave + lv.notesAbove) : top;
   const seq = SEQUENCES[seqId].build(lo, Math.max(hi, lo + 3 < box.length ? lo + 3 : box.length - 1));
 
   // 16ths only for intermediate dense patterns; otherwise 8ths.
-  const step = difficulty === 'intermediate' && ['threes', 'fours'].includes(seqId) ? 0.25 : 0.5;
+  const step = lv.step || (difficulty === 'advanced' && ['threes', 'fours', 'triads', 'ladder'].includes(seqId) ? 0.25 : 0.5);
   const notes = [];
   seq.forEach((idx, i) => notes.push({ t: i * step, d: step, ...box[idx], tech: null }));
   // Hook ending: final root lands on the next beat and rings.

@@ -1,11 +1,21 @@
-// Practice log: seconds played per day → "today" and streak in the top bar.
-const KEY = 'lowEndLab.stats.v1';
+// Practice log: seconds played per day → "today" and streak in the top bar (per profile).
+import { scopedKey } from './profiles.js';
+
+const KEY = () => scopedKey('lowEndLab.stats.v1');
 const listeners = new Set();
 
 const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 function read() {
-  try { return JSON.parse(localStorage.getItem(KEY) || '{"days":{}}'); } catch { return { days: {} }; }
+  try { return JSON.parse(localStorage.getItem(KEY()) || '{"days":{}}'); } catch { return { days: {} }; }
+}
+
+export { dayKey };
+
+/** Days (keys) with at least `minSec` of practice. */
+export function practiceDays(minSec = 60) {
+  const { days } = read();
+  return Object.keys(days).filter((k) => days[k] >= minSec);
 }
 
 export function addPractice(seconds) {
@@ -13,7 +23,7 @@ export function addPractice(seconds) {
   const s = read();
   const k = dayKey();
   s.days[k] = (s.days[k] || 0) + Math.min(seconds, 1800);
-  try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* ignore */ }
+  try { localStorage.setItem(KEY(), JSON.stringify(s)); } catch { /* ignore */ }
   listeners.forEach((fn) => fn());
 }
 

@@ -3,7 +3,7 @@
 import { h, select, segmented } from './dom.js';
 import { Player } from './player.js';
 import { generate, getGenerator, defaultOptions } from '../gen/index.js';
-import { settings } from '../store/settings.js';
+import { settings, onSettings } from '../store/settings.js';
 import { lickHeader } from './lickview.js';
 import { renderSuggestions } from './suggestions.js';
 import { pcName, mod12 } from '../core/theory.js';
@@ -26,13 +26,13 @@ export function initProgressions(root) {
   function renderSidebar() {
     const gen = getGenerator(state.gen);
     sidebar.replaceChildren(
+      h('button', { class: 'btn primary big top', onclick: roll, title: 'New progression (N)' }, '🎲 New progression'),
       h('h3', { class: 'side-title' }, 'Progressions & key changes'),
-      h('p', { class: 'muted small' }, 'Real songs move between chords – and sometimes between keys. Practise following the changes with bass lines from simple roots up to walking lines.'),
+      h('p', { class: 'muted small' }, 'Real songs move between chords – and sometimes between keys. Practise following the changes with lines from simple roots up to walking lines.'),
       h('div', { class: 'opt' }, h('label', {}, 'Mode'), segmented(MODES, state.gen, (v) => { state.gen = v; state.opts = defaultOptions(getGenerator(v)); renderSidebar(); roll(); })),
       h('div', { class: 'opts' }, gen.options.map((o) => h('div', { class: 'opt' }, h('label', {}, o.label),
-        o.choices.length <= 3 ? segmented(o.choices, state.opts[o.id], (v) => { state.opts[o.id] = v; }) : select(o.choices, state.opts[o.id], (v) => { state.opts[o.id] = v; })))),
-      h('button', { class: 'btn primary big', onclick: roll, title: 'New progression (N)' }, '🎲 New progression'),
-      h('p', { class: 'muted small keys' }, '★ = intermediate pattern. Chord names and key changes are shown above the tab.'),
+        o.choices.length <= 4 ? segmented(o.choices, state.opts[o.id], (v) => { state.opts[o.id] = v; }) : select(o.choices, state.opts[o.id], (v) => { state.opts[o.id] = v; })))),
+      h('p', { class: 'muted small keys' }, '★ = intermediate pattern, ★★ = advanced. Chord names and key changes are shown above the tab.'),
     );
   }
 
@@ -55,6 +55,7 @@ export function initProgressions(root) {
     roll();
   });
 
+  onSettings((s, patch) => { if ('tuning' in patch) roll(); });
   renderSidebar();
   roll();
   return { player, shortcut: (k) => (k === 'n' ? (roll(), true) : false) };

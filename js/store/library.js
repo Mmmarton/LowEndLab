@@ -2,8 +2,9 @@
 // (best score, rating, note). Storage is injectable so tests can run in Node.
 
 import { validateLick } from '../core/lick.js';
+import { scopedKey } from './profiles.js';
 
-const KEY = 'lowEndLab.library.v1';
+const BASE = 'lowEndLab.library.v1';
 let storage = typeof localStorage !== 'undefined' ? localStorage : null;
 let memory = '[]';
 
@@ -13,7 +14,7 @@ export function setStorage(s) {
 
 function read() {
   try {
-    return JSON.parse((storage ? storage.getItem(KEY) : memory) || '[]');
+    return JSON.parse((storage ? storage.getItem(scopedKey(BASE)) : memory) || '[]');
   } catch {
     return [];
   }
@@ -21,7 +22,7 @@ function read() {
 
 function write(items) {
   const json = JSON.stringify(items);
-  if (storage) storage.setItem(KEY, json);
+  if (storage) storage.setItem(scopedKey(BASE), json);
   else memory = json;
   listeners.forEach((fn) => fn(items));
 }

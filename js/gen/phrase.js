@@ -41,14 +41,16 @@ export function listPositions(tuning, key, maxFret = 12) {
 
 /** Pick a position suited to the difficulty, preferring ones that start low on a root. */
 export function choosePosition(rng, tuning, key, difficulty, { needRootLow = true } = {}) {
-  const maxFret = difficulty === 'beginner' ? 7 : 12;
+  const maxFret = { entry: 5, beginner: 7, intermediate: 10, advanced: 12 }[difficulty] ?? 10;
   let cands = listPositions(tuning, key, maxFret).filter((p) => !needRootLow || p.rootLow);
   if (!cands.length) cands = listPositions(tuning, key, 15);
   const weights = cands.map((p) => {
     let w = 1;
     if (p.index === 0) w += 3; // root-first box: the most "home" shape
-    if (p.lo === 0) w += difficulty === 'beginner' ? 3 : 1;
-    if (difficulty === 'beginner') w *= p.lo <= 5 ? 2 : 1;
+    const easy = difficulty === 'entry' || difficulty === 'beginner';
+    if (p.lo === 0) w += easy ? 3 : 1;
+    if (easy) w *= p.lo <= 5 ? 2 : 1;
+    if (difficulty === 'advanced') w *= p.index === 0 ? 0.6 : 1.4; // explore the other boxes
     return [p, w];
   });
   return rng.weighted(weights);
@@ -60,6 +62,17 @@ export const isRoot = (note, key) => mod12(note.midi) === key.tonic;
 export function lowestRootIndex(box, key) {
   const i = box.findIndex((n) => isRoot(n, key));
   return i < 0 ? 0 : i;
+}
+
+/**
+ * Where a phrase starts. Bass: the lowest root. Guitar: usually a root on the
+ * middle strings, so licks sit in the singing register instead of rumbling low.
+ */
+export function startRootIndex(rng, box, key, tuning) {
+  const low = lowestRootIndex(box, key);
+  if (tuning.instrument !== 'guitar') return low;
+  const mids = box.map((n, i) => i).filter((i) => isRoot(box[i], key) && box[i].string >= 2 && box[i].string <= tuning.strings.length - 3 && i < box.length - 3);
+  return mids.length && rng.chance(0.75) ? mids[0] : low;
 }
 
 // ---------------------------------------------------------------- rhythm
@@ -81,7 +94,7 @@ export function parsePattern(pattern, offset = 0) {
 }
 
 /** Concatenate weighted rhythm cells into one bar pattern. */
-export function buildBarPattern(rng, cells, { beats = 4, minNotes = 3, first = null } = {}) {
+export function buildBarPattern(rng, cells, { beats = 4, minNotes = 3, maxNotes = 16, first = null } = {}) {
   const steps = beats * 4;
   for (let attempt = 0; attempt < 30; attempt++) {
     let s = '';
@@ -90,7 +103,7 @@ export function buildBarPattern(rng, cells, { beats = 4, minNotes = 3, first = n
       s += pool.length ? rng.weighted(pool) : '-'.repeat(steps - s.length);
     }
     const count = [...s].filter((c) => c === 'x').length;
-    if (count >= minNotes) return s;
+    if (count >= minNotes && count <= maxNotes) return s;
   }
   return 'x-x-'.repeat(beats);
 }
@@ -139,14 +152,15 @@ export function choosePitches(rng, events, ctx) {
     } else {
       const move = rng.weighted(ctx.motion);
       if (move === 'leap') {
-        const targets = chordIdx.filter((j) => Math.sign(j - idx) === dir && Math.abs(j - idx) >= 2 && Math.abs(j - idx) <= 5 && j <= maxIdx);
+        const targets = chordIdx.filter((j) => Math.sign(j - idx) === dir && Math.abs(j - idx) >= 2 && Math.abs(j - idx) <= 5 && j <= maxIdx && j >= (ctx.minIdx ?? 0));
         idx = targets.length ? rng.pick(targets) : idx + dir;
       } else idx += dir * Number(move);
-      if (idx < 0) idx = Math.min(maxIdx, -idx);
-      if (idx > maxIdx) idx = Math.max(0, 2 * maxIdx - idx);
+      const minIdx = ctx.minIdx ?? 0;
+      if (idx < minIdx) idx = Math.min(maxIdx, 2 * minIdx - idx);
+      if (idx > maxIdx) idx = Math.max(minIdx, 2 * maxIdx - idx);
       // strong beats gravitate to chord tones – this is what makes it sound "right"
       if (isOnBeat(ev.t) && !chordIdx.includes(idx) && rng.chance(0.7)) {
-        const near = chordIdx.filter((j) => j <= maxIdx);
+        const near = chordIdx.filter((j) => j <= maxIdx && j >= (ctx.minIdx ?? 0));
         if (near.length) idx = nearestIndex(near, idx + dir * 0.1);
       }
     }
@@ -154,7 +168,7 @@ export function choosePitches(rng, events, ctx) {
   }
   if (n > prefix.length) {
     const last = out[n - 1];
-    const usable = (list) => list.filter((j) => j <= maxIdx);
+    const usable = (list) => list.filter((j) => j <= maxIdx && j >= (ctx.minIdx ?? 0));
     if (ctx.end === 'root' && usable(rootIdx).length) out[n - 1] = nearestIndex(usable(rootIdx), last);
     else if (ctx.end === 'tension' && usable(tensionIdx).length) out[n - 1] = nearestIndex(usable(tensionIdx), last);
   }
@@ -171,7 +185,8 @@ export function eventsToNotes(events, idxs, box, offset = 0) {
  * Decorate notes with ghost notes, slides and hammer-ons/pull-offs.
  * Mutates and returns the list. `scale` shrinks probabilities (beginners).
  */
-export function applyTechniques(rng, notes, tech, tuning, scale = 1) {
+export function applyTechniques(rng, notes, tech, tuning, scale = 1, key = null) {
+  if (tuning.instrument === 'guitar' && key) addBends(rng, notes, tech.bend || 0, tuning, scale, key);
   for (let i = 1; i < notes.length; i++) {
     const a = notes[i - 1], b = notes[i];
     const touching = Math.abs(a.t + a.d - b.t) < 1e-6;
@@ -183,7 +198,8 @@ export function applyTechniques(rng, notes, tech, tuning, scale = 1) {
       b.tech = 'x';
       continue;
     }
-    if (a.tech === 'x' || b.string !== a.string || !touching) continue;
+    if (b.tech === 'b') continue;
+    if (a.tech === 'x' || a.tech === 'b' || b.string !== a.string || !touching) continue;
     const diff = b.fret - a.fret;
     const ad = Math.abs(diff);
     if (ad >= 2 && ad <= 5 && a.fret > 0 && rng.chance((tech.slide || 0) * scale)) b.tech = diff > 0 ? '/' : '\\';
@@ -192,7 +208,22 @@ export function applyTechniques(rng, notes, tech, tuning, scale = 1) {
   return notes;
 }
 
-export const TECH_NAMES = { h: 'hammer-on', p: 'pull-off', '/': 'slide up', '\\': 'slide down', x: 'ghost note' };
+/**
+ * Guitar bends: a held note on the upper strings is bent up to the next scale
+ * note (a half or whole step), so the bent pitch is always in key.
+ */
+function addBends(rng, notes, prob, tuning, scale, key) {
+  for (let i = 0; i < notes.length - 1; i++) {
+    const n = notes[i];
+    if (n.d < 0.5 || n.fret < 3 || n.string < 2 || n.tech || !rng.chance(prob * scale)) continue;
+    const up = [1, 2].find((s) => key.pcs.includes(mod12(n.midi + s)));
+    if (!up || !key.pcs.includes(mod12(n.midi))) continue;
+    n.tech = 'b';
+    n.bend = up;
+  }
+}
+
+export const TECH_NAMES = { h: 'hammer-on', p: 'pull-off', '/': 'slide up', '\\': 'slide down', x: 'ghost note', b: 'bend' };
 
 export function techniquesUsed(notes) {
   return [...new Set(notes.map((n) => n.tech).filter(Boolean))].map((t) => TECH_NAMES[t]);

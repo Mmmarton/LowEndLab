@@ -1,6 +1,10 @@
 // Helpers shared by generators: picking keys/tempos, titles and the info panel.
 
 import { techniquesUsed } from './phrase.js';
+import { levelName } from '../core/lick.js';
+
+/** Per-level value: pick(level, { beginner, intermediate, advanced }) */
+export const byLevel = (difficulty, table) => table[difficulty] ?? (difficulty === 'entry' ? table.beginner : null) ?? table.intermediate ?? table.beginner;
 
 export const pickTonic = (rng, opt, tonics) => (opt == null || opt === 'random' ? rng.pick(tonics) : Number(opt));
 
@@ -22,7 +26,7 @@ export function baseInfo({ key, position, difficulty, swing = 0, notes = [], ext
   ];
   if (position) info.push({ label: 'Shape', value: `${position.name} · ${position.detail}` });
   info.push({ label: 'Feel', value: feelLabel(swing) });
-  info.push({ label: 'Level', value: difficulty === 'intermediate' ? 'Intermediate' : 'Beginner' });
+  info.push({ label: 'Level', value: levelName(difficulty) });
   const tech = techniquesUsed(notes);
   if (tech.length) info.push({ label: 'Techniques', value: tech.join(', ') });
   return info.concat(extra);

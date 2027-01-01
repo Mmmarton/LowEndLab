@@ -1,8 +1,12 @@
-// User settings persisted in localStorage.
-const KEY = 'lowEndLab.settings.v1';
+// User settings persisted in localStorage (per profile).
+import { scopedKey } from './profiles.js';
+
+const KEY = scopedKey('lowEndLab.settings.v1');
 
 const DEFAULTS = {
-  tuning: 'bass4',
+  tuning: 'bass4', // the instrument follows the tuning (bass or guitar)
+  tuningBy: { bass: 'bass4', guitar: 'guitar6' }, // last tuning used per instrument
+  guide: true, // step-by-step guidance for entry/beginner exercises
   theme: 'dark',
   labels: 'degree', // fretboard labels: 'degree' | 'name'
   view: 'scroll', // tab view: 'scroll' | 'page'

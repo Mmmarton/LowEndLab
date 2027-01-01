@@ -1,8 +1,9 @@
-// Audio engine: look-ahead scheduler, tiny synth bass and metronome (pure WebAudio).
+// Audio engine: look-ahead scheduler, tiny synth bass/guitar and metronome (pure WebAudio).
 //
-// Timeline is in *beats*. Count-in occupies [-countIn, 0); loop k of the lick
-// occupies [k*len, (k+1)*len). currentBeat() maps the audio clock to beats so
-// visuals stay locked to what you hear.
+// Timeline is in *beats*. Loop k of the lick occupies [k*len, (k+1)*len).
+// Playback may start anywhere (startBeat, for pause/resume and seeking); the
+// count-in occupies the bar before it: [startBeat - countIn, startBeat).
+// currentBeat() maps the audio clock to beats so visuals stay locked to what you hear.
 
 import { midiToFreq } from '../core/theory.js';
 import { totalBeats, beatsPerBar } from '../core/lick.js';
@@ -27,7 +28,10 @@ export function unswingBeat(b, swing) {
 export class AudioEngine {
   constructor() {
     this.ctx = null;
-    this.bassOn = true;
+    this.bassOn = true; // play-along sound (bass or guitar)
+    this.instrument = 'bass';
+    this.startBeat = 0;
+    this.countIn = 4;
     this.clickOn = true;
     this.volume = 0.8;
     this.playing = false;
@@ -57,7 +61,7 @@ export class AudioEngine {
 
   /**
    * Start playback.
-   * opts: { bpm, loop, countIn (beats), owner, onLoop(k), onEnd() }
+   * opts: { bpm, loop, countIn (beats), startBeat, owner, onLoop(k), onEnd() }
    */
   play(lick, opts = {}) {
     this.stop();
@@ -70,9 +74,10 @@ export class AudioEngine {
     this.onEnd = opts.onEnd || null;
     this.owner = opts.owner || null;
     this.len = totalBeats(lick);
+    this.startBeat = Math.max(0, Math.min(this.len - 1e-6, opts.startBeat || 0));
     this.anchorTime = ctx.currentTime + 0.08;
-    this.anchorBeat = -this.countIn;
-    this.scheduledUntil = -this.countIn;
+    this.anchorBeat = this.startBeat - this.countIn;
+    this.scheduledUntil = this.anchorBeat;
     this.lastLoop = 0;
     this.playing = true;
     this._voices = [];
@@ -102,6 +107,12 @@ export class AudioEngine {
 
   beatToTime(b) {
     return this.anchorTime + (b - this.anchorBeat) * 60 / this.bpm;
+  }
+
+  /** Count-in beat number (1..countIn) while counting in, else 0. */
+  countInNumber(beat = this.currentBeat()) {
+    if (beat == null || !this.countIn || beat >= this.startBeat) return 0;
+    return Math.max(1, Math.min(this.countIn, Math.floor(beat - (this.startBeat - this.countIn)) + 1));
   }
 
   /** Straight (un-swung) beat position matching what is being heard right now. */
@@ -157,10 +168,12 @@ export class AudioEngine {
     const swing = lick.swing || 0;
     const bpb = beatsPerBar(lick);
     // metronome / count-in clicks
+    const ciStart = this.startBeat - this.countIn;
     for (let b = Math.ceil(from - 1e-9); b < to; b++) {
-      if (b < 0 || this.clickOn) {
-        const inBar = ((b % bpb) + bpb) % bpb;
-        this._click(this.beatToTime(b), inBar === 0, b < 0);
+      const counting = b < this.startBeat - 1e-9;
+      if (counting || this.clickOn) {
+        const inBar = counting ? Math.round(b - ciStart) % bpb : ((b % bpb) + bpb) % bpb;
+        this._click(this.beatToTime(b), inBar === 0, counting);
       }
     }
     if (!this.bassOn) return;
@@ -170,19 +183,21 @@ export class AudioEngine {
       const offset = k * this.len;
       lick.notes.forEach((n, i) => {
         const t = offset + n.t;
-        if (t >= from && t < to) {
-          const start = this.beatToTime(offset + swingBeat(n.t, swing));
+        if (t >= from && t < to && t >= this.startBeat - 1e-9) {
+          // strummed chords: each string a few ms after the last
+          const start = this.beatToTime(offset + swingBeat(n.t, swing)) + (n.roll || 0) * 0.012;
           const end = this.beatToTime(offset + swingBeat(n.t + n.d, swing));
           const prev = lick.notes[i - 1];
-          this.playNote(start, n.midi, Math.max(0.05, end - start), { tech: n.tech, fromMidi: prev?.midi });
+          this.playNote(start, n.midi, Math.max(0.05, end - start), { tech: n.tech, fromMidi: prev?.midi, bend: n.bend });
         }
       });
     }
   }
 
-  /** Synth bass voice: saw + sine through a plucked low-pass filter. */
-  playNote(time, midi, dur, { tech = null, fromMidi = null } = {}) {
+  /** Synth voice: saw + sine (bass) or saw + square (guitar) through a plucked low-pass filter. */
+  playNote(time, midi, dur, { tech = null, fromMidi = null, bend = 2 } = {}) {
     const ctx = this.ensure();
+    const guitar = this.instrument === 'guitar';
     const f = midiToFreq(midi);
     const out = ctx.createGain();
     const filter = ctx.createBiquadFilter();
@@ -191,9 +206,10 @@ export class AudioEngine {
     const saw = ctx.createOscillator();
     saw.type = 'sawtooth';
     const sub = ctx.createOscillator();
-    sub.type = 'sine';
+    sub.type = guitar ? 'square' : 'sine';
+    if (guitar) sub.detune.value = 6;
     const sawGain = ctx.createGain();
-    sawGain.gain.value = 0.35;
+    sawGain.gain.value = guitar ? 0.5 : 0.35;
     saw.connect(sawGain).connect(filter);
     sub.connect(filter);
     filter.connect(out).connect(this.master);
@@ -205,15 +221,20 @@ export class AudioEngine {
       if (slide) {
         o.frequency.setValueAtTime(midiToFreq(fromMidi), time);
         o.frequency.exponentialRampToValueAtTime(f, time + Math.min(0.09, dur * 0.5));
+      } else if (tech === 'b') {
+        // bend: start on the fretted pitch, push up to the target and hold
+        o.frequency.setValueAtTime(f, time);
+        o.frequency.setValueAtTime(f, time + Math.min(0.06, dur * 0.2));
+        o.frequency.exponentialRampToValueAtTime(midiToFreq(midi + (bend || 2)), time + Math.min(0.22, dur * 0.6));
       } else o.frequency.setValueAtTime(f, time);
     }
-    const peak = ghost ? 0.22 : legato ? 0.45 : 0.6;
+    const peak = (ghost ? 0.22 : legato ? 0.45 : 0.6) * (guitar ? 0.55 : 1);
     const len = ghost ? 0.06 : dur;
-    filter.frequency.setValueAtTime(ghost ? 260 : legato ? f * 4 : 200 + f * 14, time);
-    filter.frequency.exponentialRampToValueAtTime(Math.max(80, f * 2.2), time + (ghost ? 0.04 : 0.25));
+    filter.frequency.setValueAtTime(ghost ? (guitar ? 900 : 260) : guitar ? Math.min(9000, 1800 + f * 6) : legato ? f * 4 : 200 + f * 14, time);
+    filter.frequency.exponentialRampToValueAtTime(Math.max(80, f * (guitar ? 3.5 : 2.2)), time + (ghost ? 0.04 : guitar ? 0.5 : 0.25));
     out.gain.setValueAtTime(0, time);
     out.gain.linearRampToValueAtTime(peak, time + (legato ? 0.012 : 0.004));
-    out.gain.setTargetAtTime(peak * 0.55, time + 0.02, 0.2);
+    out.gain.setTargetAtTime(peak * (guitar ? 0.35 : 0.55), time + 0.02, guitar ? 0.35 : 0.2);
     const rel = time + Math.max(0.04, len - 0.03);
     out.gain.setTargetAtTime(0, rel, 0.025);
     const stopAt = rel + 0.2;

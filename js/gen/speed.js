@@ -97,7 +97,7 @@ export const SPEED_PATTERNS = {
     build({ rng, tuning, key, difficulty }) {
       const move = rng.pick(MOVES[key.family === 'major' ? 'major' : 'minor']);
       const home = rootSpot(tuning, key.tonic, 5).fret;
-      const cell = difficulty === 'beginner' ? [[0, 0.5], [0.5, 0.5]] : [[0, 0.5], [0.5, 0.25], [0.75, 0.25]];
+      const cell = difficulty !== 'advanced' ? [[0, 0.5], [0.5, 0.5]] : [[0, 0.5], [0.5, 0.25], [0.75, 0.25]];
       const notes = [];
       move.forEach((semi, bar2) => {
         const sp = rootSpot(tuning, mod12(key.tonic + semi), home);
@@ -111,13 +111,15 @@ export const SPEED_PATTERNS = {
 };
 
 const LEVEL = {
-  beginner: { step: 0.5, tonics: [4, 9, 2, 7], bpm: [70, 92] },
-  intermediate: { step: 0.25, tonics: [4, 9, 2, 7, 0, 5, 11], bpm: [76, 100] },
+  entry: { step: 0.5, tonics: [4, 9, 2, 7], bpm: [44, 54] },
+  beginner: { step: 0.5, tonics: [4, 9, 2, 7], bpm: [60, 78] },
+  intermediate: { step: 0.5, tonics: [4, 9, 2, 7, 0, 5], bpm: [96, 126] },
+  advanced: { step: 0.25, tonics: [4, 9, 2, 7, 0, 5, 11], bpm: [76, 104] },
 };
 
 export function generateSpeedBurst(opts, rng) {
   const difficulty = opts.difficulty;
-  const lv = LEVEL[difficulty];
+  const lv = LEVEL[difficulty] || LEVEL.intermediate;
   const tuning = TUNINGS[opts.tuning] || TUNINGS.bass4;
   const patId = opts.pattern && opts.pattern !== 'random' ? opts.pattern : rng.pick(Object.keys(SPEED_PATTERNS));
   const pat = SPEED_PATTERNS[patId];
@@ -125,7 +127,7 @@ export function generateSpeedBurst(opts, rng) {
   const key = makeKey(pickTonic(rng, opts.key, lv.tonics), scaleId);
   const { notes, position } = pat.build({ rng, tuning, key, difficulty, step: lv.step });
   const bpm = pickBpm(rng, lv.bpm);
-  const nps = (bpm / 60 / (patId === 'gallop' ? 0.375 : lv.step)).toFixed(1);
+  const nps = (bpm / 60 / (patId === 'gallop' && difficulty === 'advanced' ? 1 / 3 : lv.step)).toFixed(1);
   return createLick({
     title: `${pat.name} in ${key.tonicName}`,
     topic: 'speed',
@@ -142,7 +144,7 @@ export function generateSpeedBurst(opts, rng) {
     tips: [
       pat.blurb,
       'Turn on the speed trainer: start ~20 BPM lower and let it climb as you nail each loop.',
-      'Strictly alternate plucking fingers (index, middle, index…). Stay relaxed – tension kills speed.',
+      tuning.instrument === 'guitar' ? 'Strict alternate picking (down, up, down…). Small motions from the wrist; stay relaxed.' : 'Strictly alternate plucking fingers (index, middle, index…). Stay relaxed – tension kills speed.',
     ],
     meta: position ? { box: position.box, position: { name: position.name, lo: position.lo, hi: position.hi } } : {},
   });

@@ -1,7 +1,7 @@
 {
   "name": "low-end-lab",
   "version": "1.0.0",
-  "description": "Offline bass guitar practice tool: generated licks, scrolling tabs, play-along checking and transcription.",
+  "description": "Offline bass and guitar practice tool: guided campaign, generated licks and chords, scrolling tabs, play-along checking and transcription.",
   "type": "module",
   "private": true,
   "scripts": {

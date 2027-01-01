@@ -9,6 +9,7 @@ export class Mic {
     this.listeners = new Set();
     this.timer = null;
     this.lastFrame = null;
+    this.range = {}; // { minFreq, maxFreq } – set from the instrument (see main.js)
   }
 
   get active() {
@@ -41,7 +42,7 @@ export class Mic {
     const ctx = engine.ctx;
     this.analyser.getFloatTimeDomainData(this.buf);
     const sr = ctx.sampleRate;
-    const p = detectPitch(this.buf, sr);
+    const p = detectPitch(this.buf, sr, this.range);
     const recent = this.buf.subarray(this.buf.length - 1024);
     const frame = {
       time: ctx.currentTime - this.buf.length / 2 / sr, // centre of the analysis window

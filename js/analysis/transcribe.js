@@ -4,6 +4,7 @@
 import { detectKey, makeKey, TUNINGS, noteName } from '../core/theory.js';
 import { fingerMidis } from '../core/fingering.js';
 import { createLick } from '../core/lick.js';
+import { rateLick, levelFor } from '../core/difficulty.js';
 
 const median = (a) => {
   const s = a.slice().sort((x, y) => x - y);
@@ -128,7 +129,6 @@ export function transcribe(frames, opts = {}) {
   const lick = createLick({
     title: opts.title || `Transcription ${stamp}`,
     topic: 'transcribed',
-    difficulty: notes.some((n) => n.d <= 0.25) ? 'intermediate' : 'beginner',
     tuning: tuning.id,
     key,
     bpm,
@@ -148,5 +148,7 @@ export function transcribe(frames, opts = {}) {
     ],
     meta: {},
   });
+  lick.rating = rateLick(lick);
+  lick.difficulty = levelFor(lick.rating);
   return { lick, segments, bpm, keyCandidates };
 }

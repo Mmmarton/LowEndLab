@@ -97,3 +97,39 @@ test('end to end: synthesised performance of a lick scores high', () => {
     assert.ok(scoreTake(lick.notes, fb, { bpm: lick.bpm }).score < 40, `${id}: wrong notes scored too high`);
   }
 });
+
+import { INSTRUMENTS } from '../js/core/theory.js';
+test('guitar range: high notes are detected accurately', async () => {
+  const { detectPitch } = await import('../js/analysis/pitch.js');
+  const sr = 48000;
+  for (const midi of [40, 52, 64, 76, 84]) {
+    const f = 440 * Math.pow(2, (midi - 69) / 12);
+    const buf = new Float32Array(4096);
+    for (let i = 0; i < buf.length; i++) buf[i] = 0.3 * Math.sin(2 * Math.PI * f * i / sr) + 0.12 * Math.sin(4 * Math.PI * f * i / sr);
+    const p = detectPitch(buf, sr, INSTRUMENTS.guitar.pitch);
+    assert.ok(p && Math.abs(p.midi - midi) < 0.15, `midi ${midi}: got ${p?.midi}`);
+  }
+});
+
+test('verification is strict: wrong notes, wrong chords and pitchless noise do not pass', async () => {
+  const { generate } = await import('../js/gen/index.js');
+  const { soundingMidi } = await import('../js/core/lick.js');
+  const framesFor = (lick, shift = 0, pitched = true) => {
+    const out = [];
+    for (let b = 0; b < lick.bars * 4; b += 0.05) {
+      const n = lick.notes.find((x) => b >= x.t && b < x.t + x.d * 0.9);
+      if (n) out.push({ beat: b, midi: pitched ? soundingMidi(n) + shift : null, clarity: pitched ? 0.9 : 0, rms: 0.2, env: 0.2 });
+    }
+    return out;
+  };
+  for (const [id, opts] of [['groove-licks', { seed: 4 }], ['chord-strums', { seed: 4, difficulty: 'beginner', tuning: 'guitar6' }]]) {
+    const lick = generate(id, opts);
+    const right = scoreTake(lick.notes, framesFor(lick), { bpm: lick.bpm });
+    assert.ok(right.score >= 90, `${id}: right notes ${right.score}`);
+    const wrong = scoreTake(lick.notes, framesFor(lick, 1), { bpm: lick.bpm, octaveLenient: true });
+    assert.ok(wrong.score <= 30, `${id}: a half step off scored ${wrong.score}`);
+    const noise = scoreTake(lick.notes, framesFor(lick, 0, false), { bpm: lick.bpm });
+    assert.equal(noise.score, 0, `${id}: pitchless noise scored ${noise.score}`);
+    assert.equal(scoreTake(lick.notes, [], { bpm: lick.bpm }).score, 0, `${id}: silence`);
+  }
+});

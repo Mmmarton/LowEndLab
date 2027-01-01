@@ -5,6 +5,9 @@ import { addToLibrary, isSaved } from '../store/library.js';
 import { lickToPngBlob } from '../render/exportImage.js';
 import { asciiTab } from '../render/ascii.js';
 import { emit, navigate } from './bus.js';
+import { guideFor } from '../core/guide.js';
+import { levelRank } from '../core/lick.js';
+import { settings } from '../store/settings.js';
 
 export async function savePng(lick) {
   const blob = await lickToPngBlob(lick);
@@ -66,4 +69,19 @@ export function lickHeader(lick, { actions = ['save', 'png', 'text', 'check'], e
 export function tipsCard(lick) {
   if (!lick?.tips?.length) return null;
   return h('div', { class: 'card tips' }, h('h3', {}, '💡 Tips'), h('ul', {}, lick.tips.map((t) => h('li', {}, t))));
+}
+
+/**
+ * Step-by-step "how to play this" for newcomers. Opens by itself for entry and
+ * beginner exercises (when guidance is on in Settings); otherwise collapsed.
+ */
+export function guideCard(lick) {
+  if (!lick?.notes?.length) return null;
+  const g = guideFor(lick);
+  const open = settings.guide && levelRank(lick.difficulty) <= 1;
+  return h('details', { class: 'card guide', open },
+    h('summary', {}, h('b', {}, '👣 Step by step'), h('span', { class: 'muted small' }, ' – how to play this, note by note')),
+    h('h4', {}, 'Get ready'), h('ul', {}, g.setup.map((t) => h('li', {}, t))),
+    h('h4', {}, 'The notes'), h('ol', {}, g.notes.map((t) => h('li', {}, t))),
+    h('h4', {}, 'How to practise it'), h('ul', {}, g.practice.map((t) => h('li', {}, t))));
 }

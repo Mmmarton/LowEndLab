@@ -21,7 +21,7 @@ function refinger(lick, midis, anchorFret = null) {
     }
     // techniques only make sense on the same string; drop them otherwise
     const prev = out[i - 1];
-    if (out[i].tech && out[i].tech !== 'x' && (!prev || prev.string !== out[i].string || prev.fret === out[i].fret)) out[i].tech = null;
+    if (out[i].tech && out[i].tech !== 'x' && out[i].tech !== 'b' && (!prev || prev.string !== out[i].string || prev.fret === out[i].fret)) out[i].tech = null;
   }
   return out;
 }
@@ -92,7 +92,7 @@ export function displace(lick, by = 0.5) {
     const end = next ? next.t : len;
     return { ...n, d: Math.max(0.25, Math.min(n.d, end - n.t)) };
   }).filter((n) => n.t + n.d <= len + EPS);
-  notes.forEach((n, i) => { if (i === 0 || notes[i - 1].string !== n.string) n.tech = n.tech === 'x' ? 'x' : null; });
+  notes.forEach((n, i) => { if ((i === 0 || notes[i - 1].string !== n.string) && n.tech !== 'b') n.tech = n.tech === 'x' ? 'x' : null; });
   return derive(lick, `displaced by ${by === 0.5 ? 'an 8th' : by === 0.25 ? 'a 16th' : by + ' beats'}`, { notes });
 }
 
@@ -171,7 +171,7 @@ export function simplify(lick) {
   const len = totalBeats(lick);
   const notes = kept.map((n, i) => {
     const next = kept[i + 1];
-    return { ...n, d: Math.min(Math.max(n.d, 0.5), (next ? next.t : len) - n.t), tech: n.tech && kept[i - 1]?.string === n.string ? n.tech : null };
+    return { ...n, d: Math.min(Math.max(n.d, 0.5), (next ? next.t : len) - n.t), tech: n.tech === 'b' || (n.tech && kept[i - 1]?.string === n.string) ? n.tech : null };
   });
   return derive(lick, 'simplified rhythm', { notes });
 }

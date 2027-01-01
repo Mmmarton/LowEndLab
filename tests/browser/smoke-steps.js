@@ -17,10 +17,10 @@ export default async function (t) {
   // playback
   t.click('.play');
   await t.wait(1600);
-  t.check('play button shows stop while playing', t.$('.play').textContent.includes('Stop'));
+  t.check('play button shows pause while playing', t.$('#page-practice .play').textContent.includes('Pause'));
   t.click('.play');
   await t.wait(100);
-  t.check('stop works', t.$('.play').textContent.includes('Play'));
+  t.check('pause works', /Resume|Play/.test(t.$('#page-practice .play').textContent));
 
   // tempo
   t.click(t.byText('.chip', '50%'));
